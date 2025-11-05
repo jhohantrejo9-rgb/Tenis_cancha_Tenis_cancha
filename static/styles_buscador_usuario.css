@@ -1,0 +1,273 @@
+/*esto es para la imagen de fondo*/
+body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 0;
+    /* Quita overflow: hidden para permitir scroll */
+    position: relative;
+    min-height: 100vh; /* Asegura que el body ocupe al menos el alto de la pantalla */
+}
+
+body::before {
+    content: "";
+    position: absolute; /* Cambia de fixed a absolute */
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url("img/imtenis2.png");
+    background-size: cover;
+    background-position: center;
+    z-index: -1;
+    filter: blur(6px);
+}
+/*esto es para el diseño de los botones */
+button {
+    padding: 10px 20px;
+    background-color: black;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    margin: 5px; /* Ajusta el margen entre los botones */
+}
+
+h1 {
+    color: #fff;
+    font-size: 50px;
+    font-family: serif, sans-serif;
+}
+
+h2 {
+    color: #fff;
+    font-size: 30px;
+    font-family: serif, sans-serif;
+}
+
+form {
+    color: #fff;
+    font-size: 20px;
+    font-family: serif, sans-serif;
+}
+
+ul {
+    color: #fff;
+    font-size: 20px;
+    font-family: serif, sans-serif;
+}
+
+input {
+    padding: 10px;
+    margin: 10px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}
+
+/*para darle estilo ala barra superior */
+/* Barra superior estilizada */
+/* Barra superior estilizada */
+header {
+    width: 100%;
+    height: 10vh;
+    background-size: cover;
+    background-position: center;
+}
+
+.nav {
+    position: fixed; /* Mantiene la barra fija en la parte superior */
+    top: 0; /* Asegura que quede en la parte superior */
+    left: 0; /* Se expande hacia la izquierda de la ventana */
+    width: 100%; /* Cubre el ancho completo de la pantalla */
+    background: #000; /* Fondo negro */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0; /* Sin relleno para que sea compacta */
+    height: 40px; /* Barra delgada */
+    z-index: 1000; /* Prioridad más alta para que quede sobre el contenido */
+    transition: all 0.5s ease;
+}
+
+.nav.active {
+    background: #fff; /* Cambia el fondo si se activa */
+}
+
+.nav.active .logo,
+.nav.active a {
+    color: #000; /* Cambia el color del texto si se activa */
+}
+
+.nav.active a:hover {
+    background: #000; /* Fondo negro en hover */
+    color: #fff; /* Texto blanco en hover */
+}
+
+.logo {
+    font-size: 15px; /* Texto del logo más pequeño */
+    color: #fff;
+    font-weight: normal;
+    padding-left: 10px; /* Margen izquierdo */
+}
+
+.menu {
+    display: flex;
+    margin-right: 10px; /* Separación del menú a la derecha */
+}
+
+.menu li {
+    list-style: none;
+    margin: 0; /* Sin margen entre los elementos */
+}
+
+.menu li a {
+    color: #fff;
+    text-decoration: none;
+    font-weight: normal;
+    font-size: 15px; /* Texto reducido */
+    transition: all 0.3s ease;
+    padding: 5px 10px;
+}
+
+.menu li a:hover {
+    background: #fff; /* Fondo blanco en hover */
+    color: #000; /* Texto negro en hover */
+    border-radius: 5px; /* Bordes redondeados */
+}
+
+
+p{
+    color: white;
+    font-size: 20px;
+}
+
+
+/*MODIFICAR ESTO */
+/* Contenedor principal que alinea los elementos en fila */
+.contenedor-principal {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    width: 80%;
+    margin: auto;
+    gap: 20px;
+}
+
+/*contenedor del buscador de usuarios*/
+
+
+.contenedor-reserva {
+    position: relative; /* Necesario para el pseudo-elemento */
+    border: 4px solid white; /* Borde sólido blanco */
+    border-radius: 8px; /* Bordes redondeados */
+    padding: 20px; /* Espaciado interno */
+    width: 550px; /* Ancho del contenedor */
+    height: 220px; /* Altura del contenedor */
+    color: white; /* Color del texto dentro del contenedor */
+    text-align: center; /* Alineación del texto */
+    overflow: hidden; /* Oculta el pseudo-elemento fuera del contenedor */
+    
+}
+/*para poner el fondo borroso*/
+
+.contenedor-reserva::before {
+    content: ''; /* Contenido vacío para el pseudo-elemento */
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url('img/imtenis2.png'); /* Imagen de fondo */
+    background-size: cover; /* La imagen cubrirá todo el área */
+    background-repeat: no-repeat; /* Evitar que la imagen se repita */
+    background-position: center; /* Centrar la imagen */
+    filter: blur(5px); /* Aplicar desenfoque */
+    z-index: -1; /* Colocar detrás del contenido del contenedor */
+}
+
+p{
+    color: white;
+    font-size: 20px;
+    font-family: serif, sans-serif;
+}
+
+.lista ul  {
+    list-style: none;
+    position: relative; /* Necesario para el pseudo-elemento */
+    border: 4px solid  rgba(255,255,255,5); /* Borde sólido blanco */
+    border-radius: 8px; /* Bordes redondeados */
+    padding: 20px; /* Espaciado interno */
+    width: 400px; /* Ancho del contenedor */
+    height: 250px; /* Altura del contenedor */
+     /* Color del texto dentro del contenedor */
+    text-align: center; /* Alineación del texto */
+    overflow: hidden; /* Oculta el pseudo-elemento fuera del contenedor */
+    backdrop-filter: blur(20px); /*para poner el fondo borroso de la lista de nombres*/
+    overflow-y: auto;
+}
+
+/* Estilo de resaltado cuando el usuario es encontrado */
+.resaltado {
+    background-color: grey ;
+    font-weight: bold;
+    padding: 5px;
+    border-radius: 5px;
+}
+
+
+
+
+@media screen and (max-width: 600px) {
+    h1 {
+        font-size: 30px;
+    }
+
+    h2 {
+        font-size: 22px;
+    }
+
+    .contenedor-principal {
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        gap: 10px;
+    }
+
+    .contenedor-reserva, 
+    .lista ul {
+        width: 90%;
+        height: auto;
+        padding: 15px;
+    }
+
+    form {
+        font-size: 16px;
+    }
+
+    input {
+        width: 80%;
+    }
+
+    button {
+        width: 80%;
+        max-width: 250px;
+        font-size: 16px;
+    }
+
+    .logo {
+        font-size: 12px;
+    }
+
+    .menu li a {
+        font-size: 12px;
+        padding: 5px 8px;
+    }
+
+    .lista ul {
+        font-size: 16px;
+    }
+
+    p {
+        font-size: 16px;
+    }
+}

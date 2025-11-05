@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración</title>
+    <link rel="stylesheet" href="{{url_for('static', filename='styles_admin.css')}}">
+</head>
+<body>
+    <header>
+        <nav class="nav">
+            <div class="logo"></div>
+            <ul class="menu">
+                <li><a href="/enviar_informe">Reporte</a></li>
+                <li><a href="/admin_cambiar_imagen">cambio C.</a></li>
+                
+                <li><a href="/admin_reservas">Cancelacion R.</a></li>
+                <li><a href="/reserva_admin">Reservar S.</a></li>
+                <!--<li><a href="/cambiar_accion">Cambio contraseñas</a></li>-->
+
+                <li><a href="/adminn">Buscador U.</a></li>
+                <li><a href="/">Volver</a></li>
+            </ul>
+        </nav>
+    </header>
+    <h1>Panel de Administración</h1>
+    <center>
+        <div class="contenedor-reserva">            
+            <form action="/admin" method="POST" onsubmit="return validarFormulario(this)">
+                <h2>Agregar Usuario</h2>
+                <label for="nombre">Nombre:</label>
+                <input type="text" name="nombre" placeholder="Nombre" required  >
+                
+                <label for="cedula">Cédula:</label>
+                <input type="text" name="cedula" required pattern="[0-9]+" title="Solo números permitidos" placeholder="Cedula">
+                
+                <label for="correo">Correo:</label>
+                <input type="email" name="correo" required pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$" 
+                       title="Ingrese un correo válido (ejemplo@dominio.com)" placeholder="Correo">
+                
+                <button type="submit" name="add_user">Agregar Usuario</button>
+            </form>
+
+            <form action="/admin" method="POST">
+                <h2>Eliminar Usuario</h2>
+                <input type="hidden" name="delete_user">
+                <label for="nombre_a_eliminar">Nombre:</label>
+                <input type="text" id="nombre_a_eliminar" name="nombre_a_eliminar" required
+                       placeholder="Eliminalo Aquí">
+                <button type="submit">Eliminar Usuario</button>
+            </form>
+
+            <form action="/admin" method="POST" onsubmit="return validarFormulario(this)">
+                <h2>Agregar Administrador</h2>
+                <label for="admin_nombre">Nombre:</label>
+                <input type="text" name="admin_nombre" placeholder="Nombre"  required>
+                
+                <label for="admin_cedula">Cédula:</label>
+                <input type="text" name="admin_cedula"  placeholder="Cedula"  required pattern="[0-9]+" title="Solo números permitidos">
+                
+                <label for="admin_correo">Correo:</label>
+                <input type="email" name="admin_correo" required pattern="[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$" 
+                       title="Ingrese un correo válido (ejemplo@dominio.com)" placeholder="Nombre" >
+                
+                <button type="submit" name="add_admin">Agregar Administrador</button>
+            </form>
+            
+            <form action="/admin" method="POST">
+                <h2>Eliminar Administrador</h2>
+                <input type="hidden" name="delete_admin">
+                <label for="admin_a_eliminar">Nombre:</label>
+                <input type="text" id="admin_a_eliminar" name="admin_a_eliminar" required
+                       placeholder="Eliminalo Aquí">
+                <button type="submit">Eliminar Administrador</button>
+            </form>
+            <br>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="messages">
+                        {% for category, message in messages %}
+                            <div class="{{ category }}-message">{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
+    </center>
+
+    <script>
+        function validarFormulario(form) {
+            const correo = form.querySelector('input[type="email"]').value;
+            const cedula = form.querySelector('input[name*="cedula"]').value;
+            
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+                alert('Por favor ingrese un correo electrónico válido.');
+                return false;
+            }
+            
+            if (!/^\d+$/.test(cedula)) {
+                alert('La cédula debe contener solo números.');
+                return false;
+            }
+            
+            return true;
+        }
+    </script>
+</body>
+</html>

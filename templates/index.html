@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema exclusivo para gestión de reservas</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Sección de inicio de sesión -->
+        <div class="login-section">
+            <div class="header">
+                <img src="{{ url_for('static', filename='img/logo_sin_fondo.png') }}" alt="Logo del Club">
+                <h1>BIENVENIDO AL SISTEMA DE ________ RESERVAS _________ </h1>
+            </div>
+            <div class="separator"></div>
+            <form action="/verificar_contraseña" method="post">
+                <h2 class="titulo">Verificación de Cédula</h2>
+                <p class="primer_p">Introduce tu cédula:</p>
+                <input type="text" id="cedula" name="cedula" autocomplete="off" required>
+
+                <h2 class="titulo">Verificación de Contraseña</h2>
+                <p class="primer_p">Introduce tu contraseña:</p>
+                <input type="password" id="contraseña" name="contraseña" autocomplete="off" required>
+
+                <button type="submit">Iniciar sesión</button>
+                <!-- Dentro del formulario de login, después del botón de iniciar sesión -->
+                <p class="forgot-password">
+                    <a href="{{ url_for('recuperar_contraseña') }}">¿Olvidaste tu contraseña?</a>
+                </p>
+                
+            </form>
+            {% if notificacion %}
+                <p id="error-msg">Cédula o contraseña incorrecta</p>
+            {% endif %}
+            
+        </div>
+        
+
+        <!-- Sección de imágenes -->
+        <div class="image-section">
+            <img id="imagen-cambio" src="{{ url_for('static', filename='img/imtenis5.png') }}" alt="Imagen dinámica">
+        </div>
+    </div>
+
+
+    <!-- Logo en la esquina superior derecha -->
+    <!-- <img class="logo-top-right" src="{{ url_for('static', filename='img/logo_sin_fondo.png') }}" alt="Logo del Club"> -->
+
+    <!-- Pie de página -->
+    <footer class="footer">
+        <br>
+        <div class="social-icons">
+            <a href="https://www.facebook.com/profile.php?id=100063641106578" target="_blank">
+                <img src="{{ url_for('static', filename='img/facebook (1).png') }}" alt="Facebook">
+            </a>
+            <a href="https://wa.me/57321 5735336" target="_blank">
+                <img src="{{ url_for('static', filename='img/whatsapp (1).png') }}" alt="WhatsApp">
+            </a>
+            <a href="https://www.instagram.com/clubcolombiapasto" target="_blank">
+                <img src="{{ url_for('static', filename='img/instagram (1).png') }}" alt="Instagram">
+            </a>
+        </div>
+
+        <p>
+            <a href="https://maps.app.goo.gl/rsLzek9E4qfYR5hLA"
+               target="mapa" onclick="abrirMapa(event)">
+               CALLE 16A NO 40 - 66 SANTA ANA, PASTO, NARIÑO - COLOMBIA.
+            </a>
+        </p>
+
+        <p>
+            <a href="https://wa.me/57321 5735336">CONTACTANOS: +57 321 5735336</a>
+        </p>
+
+        <p>
+            <a href="https://www.instagram.com/clubcolombiapasto">INFO INSTAGRAM.COM CLUB COLOMBIA OFICIAL</a>
+        </p>
+    </footer>
+
+    <script>
+        function abrirMapa(event) {
+            event.preventDefault();
+            window.open(event.target.href, 'mapa', 'width=600,height=400,scrollbars=no');
+        }
+
+        let imagenes = [
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis1.png') }}",
+            "{{ url_for('static', filename='img/imtenis2.png') }}",
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis5.png') }}"
+        ];
+        
+        let index = 0;
+        setInterval(() => {
+            index = (index + 1) % imagenes.length;
+            document.getElementById("imagen-cambio").src = imagenes[index]; 
+        }, 3000);
+    </script>
+</body>
+</html>

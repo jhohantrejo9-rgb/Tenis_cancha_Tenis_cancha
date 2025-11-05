@@ -1,0 +1,39 @@
+/*para poner un contenedor en el medio y una imagen borrosa en ese contenedor  */
+
+
+.contenedor {
+    width: 54%; /* Ajusta el ancho según necesidad */
+    height: 1500px; /* Ajusta el alto según necesidad */
+    background: rgba(255, 255, 255, 0.9); /* Fondo blanco con leve transparencia */
+    padding: 20px;
+    text-align: center;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); /* Sombra suave */
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%); /* Centrado exacto */
+    overflow: hidden; /* Evita que el blur sobresalga */
+
+    /* Asegura que el contenido interno esté centrado */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Pseudo-elemento para la imagen borrosa */
+.contenedor::before {
+    content: ""; /* Elemento vacío para mostrar la imagen */
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url('img/imtenis2.png'); /* Imagen de fondo */
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(5px); /* Aplica el desenfoque */
+    z-index: -1; /* Coloca la imagen detrás del contenido */
+}

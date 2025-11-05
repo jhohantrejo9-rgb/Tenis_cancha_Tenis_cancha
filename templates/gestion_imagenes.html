@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Imágenes de Canchas</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='gestion_imangenes.css') }}">
+</head>
+<body>
+    <header>
+        <nav class="nav">
+            <div class="logo">GESTIÓN DE IMÁGENES DE CANCHAS</div>
+            <ul class="menu">
+                <li><a href="/admin">Volver al Panel</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <div class="admin-container">
+        <h2>Configurar Imágenes de Canchas</h2>
+        
+        <div class="tabs">
+            <button class="tab-btn active" onclick="openTab('config-tab')">Configurar Cancha</button>
+            <button class="tab-btn" onclick="openTab('preview-tab')">Vista Previa</button>
+        </div>
+        
+        <!-- Tab de Configuración -->
+        <div id="config-tab" class="tab-content active-tab">
+            <form method="POST" action="{{ url_for('actualizar_imagen_cancha') }}">
+                <div class="form-group">
+                    <label for="cancha">Seleccione Cancha:</label>
+                    <select id="cancha" name="cancha" required onchange="cargarConfiguracionCancha()">
+                        <option value="">-- Seleccione cancha --</option>
+                        {% for i in range(1, 7) %}
+                            <option value="cancha{{ i }}">Cancha {{ i }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Estado Actual:</label>
+                    <div id="estado-actual">
+                        <p>Seleccione una cancha para ver su estado actual</p>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="imagen">Seleccione Imagen:</label>
+                    <select id="imagen" name="imagen" required>
+                        <option value="">-- Seleccione tipo --</option>
+                        <option value="normal">Normal (Disponible)</option>
+                        <option value="mantenimiento">En Mantenimiento</option>
+                        <option value="lluvia">Condiciones Climáticas</option>
+                        <option value="torneo">Evento/Torneo</option>
+                        <option value="reservada">Reservada (No disponible)</option>
+                    </select>
+                </div>
+
+                <div id="config-tiempo" style="display: none;">
+                    <div class="form-group">
+                        <label for="hora_inicio">Hora de Inicio:</label>
+                        <input type="time" id="hora_inicio" name="hora_inicio">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="hora_fin">Hora de Finalización:</label>
+                        <input type="time" id="hora_fin" name="hora_fin">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="permanente">
+                        <input type="checkbox" id="permanente" name="permanente" checked>
+                        Aplicar cambio permanente (todo el día)
+                    </label>
+                </div>
+
+                <button type="submit" class="btn-actualizar">Aplicar Cambios</button>
+            </form>
+        </div>
+        
+        <!-- Tab de Vista Previa -->
+        <div id="preview-tab" class="tab-content">
+            <h3>Vista Previa de Todas las Canchas</h3>
+            <div class="preview-container">
+                {% for i in range(1, 7) %}
+                    {% set cancha = "cancha" ~ i %}
+                    <div class="preview-item">
+                        <h4>Cancha {{ i }}</h4>
+                        <img src="{{ url_for('static', filename='img/' ~ imagenes_canchas[cancha]) }}" 
+                             alt="{{ cancha }}" class="preview-img">
+                        <p class="preview-status">{{ estados_canchas[cancha] }}</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Mostrar/ocultar campos de tiempo según selección
+        document.getElementById('imagen').addEventListener('change', function() {
+            const imagenSeleccionada = this.value;
+            const tiempoDiv = document.getElementById('config-tiempo');
+            
+            if (imagenSeleccionada === 'normal') {
+                tiempoDiv.style.display = 'none';
+                document.getElementById('permanente').checked = true;
+            } else {
+                tiempoDiv.style.display = 'block';
+            }
+        });
+        
+        // Cambiar entre pestañas
+        function openTab(tabId) {
+            const tabs = document.getElementsByClassName('tab-content');
+            for (let tab of tabs) {
+                tab.classList.remove('active-tab');
+            }
+            document.getElementById(tabId).classList.add('active-tab');
+            
+            const tabBtns = document.getElementsByClassName('tab-btn');
+            for (let btn of tabBtns) {
+                btn.classList.remove('active');
+            }
+            event.currentTarget.classList.add('active');
+        }
+        
+        // Cargar configuración actual de la cancha seleccionada
+        function cargarConfiguracionCancha() {
+            const cancha = document.getElementById('cancha').value;
+            if (!cancha) return;
+            
+            // Aquí podrías hacer una llamada AJAX para obtener la configuración actual
+            // Por ahora simulamos datos
+            document.getElementById('estado-actual').innerHTML = `
+                <p><strong>Estado actual:</strong> Normal (Disponible)</p>
+                <p><strong>Imagen actual:</strong> imagen_${cancha}.png</p>
+            `;
+        }
+    </script>
+</body>
+</html>

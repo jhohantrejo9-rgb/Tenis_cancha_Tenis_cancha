@@ -1,0 +1,1071 @@
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify , json
+from flask_sqlalchemy import SQLAlchemy
+from datetime import datetime, timedelta
+from flask_migrate import Migrate
+from flask_mail import Mail, Message
+from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import func
+import random
+import string
+import os
+import re
+import pytz  # Nueva importación
+
+app = Flask(__name__)
+app.secret_key = 'your_secret_key'
+
+
+# Configuración de zona horaria
+TIMEZONE = pytz.timezone('America/Bogota')
+# Configuración de la base de datos
+# Configuración de la base de datos PostgreSQL (usa TU URL real de Render)
+app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://tenis_bd_nfez_user:VoF5xd11jTpnso71traIPaxLAapu3YZT@dpg-d04muhp5pdvs73a8dc8g-a.oregon-postgres.render.com/tenis_bd_nfez_t2p5'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'connect_args': {
+        'options': '-c timezone=America/Bogota'
+    }
+}
+
+# Configuración de Flask-Mail
+app.config['MAIL_SERVER'] = 'smtp.gmail.com'
+app.config['MAIL_PORT'] = 587
+app.config['MAIL_USE_TLS'] = True
+app.config['MAIL_USERNAME'] = 'trejostiven62@gmail.com'
+app.config['MAIL_PASSWORD'] = 'dsfi xyru pevl fizn'
+app.config['MAIL_DEFAULT_SENDER'] = 'tucorreo@gmail.com'
+
+
+
+mail = Mail(app)
+db = SQLAlchemy(app)
+migrate = Migrate(app, db)
+
+# Modelo para los usuarios
+class Usuario(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(100), unique=True, nullable=False)
+    rol = db.Column(db.String(20), nullable=False, default="usuario") 
+    correo = db.Column(db.String(120), unique=True, nullable=False)
+    cedula = db.Column(db.String(20), unique=True, nullable=False)
+    contraseña = db.Column(db.String(20), unique=True, nullable=False)
+
+# Modelo para las reservas
+class Reserva(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
+    cancha = db.Column(db.String(20), nullable=False)
+    fecha = db.Column(db.String(20), nullable=False)
+    hora = db.Column(db.String(20), nullable=False)
+    reservado_por = db.Column(db.String(100), nullable=False)
+
+#modelo para cambiar las canchas 
+class ConfiguracionCancha(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    cancha_numero = db.Column(db.String(10), nullable=False, unique=True)
+    imagen_actual = db.Column(db.String(50), nullable=False, default="imagen_cancha_normal.png")
+    fecha_cambio = db.Column(db.DateTime, default=datetime.utcnow)
+    cambiado_por = db.Column(db.String(100), nullable=False)
+
+# Crear tablas y administrador inicial
+with app.app_context():
+    db.create_all()
+    admin = Usuario.query.filter_by(nombre="Stiven").first()
+    if not admin:
+        nuevo_admin = Usuario(
+            nombre="Stiven", 
+            cedula="2", 
+            rol="admin", 
+            correo="jhohanalvarez1080040976@gmail.com",
+            contraseña="56"
+        )
+        db.session.add(nuevo_admin)
+        db.session.commit()
+
+# Función mejorada para convertir hora a minutos con validación
+def hora_a_minutos(hora_str):
+    """Convierte una hora en formato 'HH:MM' a Minutos totales con validación."""
+    if not hora_str or not isinstance(hora_str, str):
+        return 0
+    
+    # Verificar formato con expresión regular
+    if not re.match(r'^\d{1,2}:\d{2}$', hora_str):
+        return 0
+    
+    try:
+        horas, minutos = map(int, hora_str.split(':'))
+        # Validar rangos (0-23 horas, 0-59 minutos)
+        if 0 <= horas <= 23 and 0 <= minutos <= 59:
+            return horas * 60 + minutos
+        return 0
+    except (ValueError, AttributeError):
+        return 0
+
+# Función para validar formato de fecha
+def validar_fecha(fecha_str):
+    """Valida que la fecha tenga formato DD/MM/YYYY."""
+    try:
+        dia, mes, año = map(int, fecha_str.split('/'))
+        datetime(año, mes, dia)
+        return True
+    except:
+        return False
+
+@app.route("/")
+def index():
+    return render_template('index.html')
+
+@app.route('/bienvenida')
+def bienvenida():
+    nombre = session.get('nombre')
+    return render_template('bienvenida.html', nombre=nombre)
+
+@app.route('/verificar_contraseña', methods=['POST'])
+def verificar_contraseña():
+    cedula = request.form['cedula']
+    contraseña = request.form['contraseña']
+    
+    usuario = Usuario.query.filter_by(cedula=cedula, contraseña=contraseña).first()
+    
+    if usuario:
+        session['nombre'] = usuario.nombre
+        session['cedula'] = usuario.cedula
+        flash(f'Bienvenido, {usuario.nombre}!', 'success')
+        if usuario.rol == 'admin':
+            return redirect(url_for('admin'))
+        return redirect(url_for('bienvenida'))
+    
+    return render_template('index.html', notificacion='incorrecto')
+
+@app.route('/hoy_mañana', methods=['GET'])
+def hoy_mañana():
+    return render_template('hoy_mañana.html')
+
+@app.route('/horas', methods=['GET'])
+def horas():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    selected_day = request.args.get('day')
+    if selected_day:
+        session['day'] = selected_day
+        hoy = datetime.now()
+        dias_semana_espanol = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+        
+        if selected_day == 'HOY':
+            fecha_str = hoy.strftime('%d/%m/%Y')
+            session['date'] = fecha_str
+            session['weekday'] = dias_semana_espanol[hoy.weekday()]
+        elif selected_day == 'MAÑANA':
+            manana = hoy + timedelta(days=1)
+            fecha_str = manana.strftime('%d/%m/%Y')
+            session['date'] = fecha_str
+            session['weekday'] = dias_semana_espanol[manana.weekday()]
+        
+        #este codigo es para que hagan una reserva por dia 
+        # Verificar si el usuario ya tiene reserva para este día (solo para mostrar mensaje)
+        usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+        if usuario:
+            reserva_existente = Reserva.query.filter_by(
+                usuario_id=usuario.id,
+                fecha=fecha_str
+            ).first()
+        
+        
+            
+            #este codigo es para que hagan una reserva por dia 
+            if reserva_existente: 
+                session['tiene_reserva'] = True
+                flash(f'Ya tienes una reserva para {selected_day.lower()} ({reserva_existente.cancha} a las {reserva_existente.hora}). Puedes ver disponibilidad pero no hacer nueva reserva.', 'info')
+            else:
+                session['tiene_reserva'] = False
+            
+            
+    
+    return render_template('horas.html')
+@app.route('/canchas', methods=['GET'])
+def canchas():
+    selected_time = request.args.get('time')
+    if selected_time:
+        # Validar formato de hora antes de guardar en sesión
+        if re.match(r'^\d{1,2}:\d{2}$', selected_time):
+            session['time'] = selected_time
+        else:
+            flash('Formato de hora inválido', 'error')
+            return redirect(url_for('horas'))
+    
+    # Verificar si el usuario ya tiene reserva para este día
+    puede_reservar = not session.get('tiene_reserva', False)
+    
+    # Obtener reservas existentes
+    reservas = Reserva.query.filter_by(fecha=session.get('date'), hora=selected_time).all()
+    
+    # Obtener configuraciones de imágenes de canchas
+    configuraciones_db = ConfiguracionCancha.query.all()
+    configuraciones_canchas = {
+        config.cancha_numero: {
+            'imagen_actual': config.imagen_actual,
+            'fecha_cambio': config.fecha_cambio,
+            'cambiado_por': config.cambiado_por
+        } 
+        for config in configuraciones_db
+    }
+    
+    # Inicializar estado de canchas
+    canchas_estado = {
+        f'cancha{i}': {
+            'estado': 'disponible', 
+            'reservado_por': None,
+            'imagen': configuraciones_canchas.get(f'cancha{i}', {}).get('imagen_actual', f'imagen_cancha{i}.png')
+        } 
+        for i in range(1, 7)
+    }
+    
+    # Actualizar estado según reservas existentes
+    for reserva in reservas:
+        if reserva.cancha in canchas_estado:
+            canchas_estado[reserva.cancha]['estado'] = 'reservado'
+            canchas_estado[reserva.cancha]['reservado_por'] = reserva.reservado_por
+    
+    return render_template('canchass.html', 
+                         day=session.get('day'), 
+                         time=selected_time, 
+                         canchas_estado=canchas_estado,
+                         configuraciones_canchas=configuraciones_canchas,
+                         puede_reservar=puede_reservar)
+
+@app.route('/recibo', methods=['GET'])
+def recibo():
+    selected_court = request.args.get('court')
+    if selected_court:
+        session['court'] = selected_court
+    return render_template('recibo.html', 
+                         nombre=session.get('nombre'), 
+                         day=session.get('day'), 
+                         time=session.get('time'), 
+                         court=session.get('court'), 
+                         date=session.get('date'), 
+                         weekday=session.get('weekday'))
+
+@app.route('/finalizar_reserva', methods=['POST'])
+def finalizar_reserva():
+    if 'nombre' not in session:
+        return redirect(url_for('bienvenida'))
+    
+    # Verificar si ya tiene reserva para este día
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    fecha = session.get('date')
+    reservas_existentes = Reserva.query.filter_by(
+        usuario_id=usuario.id,
+        fecha=fecha
+    ).count()
+    
+    
+    #este codigo es para que hagan una reserva por dia 
+    reserva_existente = Reserva.query.filter_by(
+        usuario_id=usuario.id,
+        fecha=fecha
+    ).first()
+    
+    if reserva_existente:
+        flash(f'Ya tienes una reserva para este día ({reserva_existente.cancha} a las {reserva_existente.hora})', 'error')
+        return redirect(url_for('bienvenida'))
+    
+    
+    cancha = session.get('court')
+    hora = session.get('time')
+    
+    if Reserva.query.filter_by(cancha=cancha, fecha=fecha, hora=hora).first():
+        flash('Esa cancha ya está reservada.', 'error')
+    else:
+        nueva_reserva = Reserva(
+            usuario_id=usuario.id,
+            cancha=cancha,
+            fecha=fecha,
+            hora=hora,
+            reservado_por=usuario.nombre
+        )
+        db.session.add(nueva_reserva)
+        db.session.commit()
+        flash('Reserva realizada con éxito!', 'success')
+    return redirect(url_for('bienvenida'))
+
+def generar_contraseña():
+    return ''.join(random.choices(string.digits, k=4))
+
+#esto es para agregar usuarios y administradores y los elimino
+#esto es para agregar usuarios y administradores y los elimino
+@app.route('/admin', methods=['GET', 'POST'])
+def admin():
+    usuario_actual = session.get('nombre')
+    admin_usuario = Usuario.query.filter_by(nombre=usuario_actual, rol="admin").first()
+    
+    if not admin_usuario:
+        return redirect(url_for('index'))
+    
+    if request.method == 'POST':
+        if 'add_user' in request.form:
+            nuevo_nombre = request.form['nombre'].strip()
+            nueva_cedula = request.form['cedula'].strip()
+            nuevo_correo = request.form['correo'].strip().lower()
+            
+            if not all([nuevo_nombre, nueva_cedula, nuevo_correo]):
+                flash('Por favor, completa todos los campos.', 'error')
+            elif Usuario.query.filter_by(correo=nuevo_correo).first():
+                flash('El correo electrónico ya está registrado.', 'error')
+            elif Usuario.query.filter_by(cedula=nueva_cedula).first():
+                flash('La cédula ya está registrada.', 'error')
+            else:
+                nueva_contraseña = generar_contraseña()
+                nuevo_usuario = Usuario(
+                    nombre=nuevo_nombre, 
+                    contraseña=nueva_contraseña, 
+                    cedula=nueva_cedula, 
+                    correo=nuevo_correo, 
+                    rol="usuario"
+                )
+                
+                try:
+                    db.session.add(nuevo_usuario)
+                    db.session.commit()
+                    
+                    msg = Message("Credenciales de acceso - Club Colombia", recipients=[nuevo_correo])
+                    msg.body = f"""
+                    Estimado/a  {nuevo_nombre},
+
+                    ¡Nos complace confirmar que tu registro en Club Colombia se ha completado con éxito! Bienvenido/a a nuestra comunidad.
+                    Estamos encantados de tenerte a bordo y esperamos que disfrutes de todas las ventajas y experiencias 
+                    que nuestro club tiene para ofrecer.A continuación, encontrarás tus datos de inicio de sesión:
+
+                    Cédula: {nueva_cedula}
+                    Contraseña: {nueva_contraseña}
+
+                    link de la aplicacion:
+                    https://reservas-club-colombia-1s11.onrender.com
+
+                    Recuerda guardar esta información en un lugar seguro para acceder a tu cuenta en cualquier momento.
+
+                    En el Club Colombia, nos esforzamos por brindar a nuestros miembros una experiencia excepcional en cada visita. 
+                    Si tienes alguna pregunta sobre nuestras canchas, torneos, horarios o cualquier otra consulta, no dudes en ponerte
+                    en contacto con nuestro equipo de atención al cliente. Estamos disponibles para ayudarte en nuestras instalaciones, 
+                    por teléfono o por correo electrónico a clubcolombiapasto@gmail.com.
+
+                    Una vez más, gracias por unirte a nosotros.
+
+                    ¡Bienvenido/a a Club Colombia!
+
+                    Atentamente,
+                    Club Colombia
+                    """
+                    mail.send(msg)
+                    
+                    flash(f'Usuario {nuevo_nombre} agregado con éxito. Se envió su contraseña al correo.', 'success')
+                except Exception as e:
+                    db.session.rollback()
+                    flash('Error al registrar el usuario. Por favor, intenta nuevamente.', 'error')
+
+        elif 'add_admin' in request.form:
+            nuevo_admin = request.form['admin_nombre'].strip()
+            admin_cedula = request.form['admin_cedula'].strip()
+            admin_correo = request.form['admin_correo'].strip().lower()
+            
+            if not all([nuevo_admin, admin_cedula, admin_correo]):
+                flash('Por favor, completa todos los campos.', 'error')
+            elif Usuario.query.filter_by(correo=admin_correo).first():
+                flash('El correo electrónico ya está registrado.', 'error')
+            elif Usuario.query.filter_by(cedula=admin_cedula).first():
+                flash('La cédula ya está registrada.', 'error')
+            else:
+                nueva_contraseña = generar_contraseña()
+                nuevo_administrador = Usuario(
+                    nombre=nuevo_admin, 
+                    contraseña=nueva_contraseña, 
+                    cedula=admin_cedula, 
+                    correo=admin_correo, 
+                    rol="admin"
+                )
+                
+                try:
+                    db.session.add(nuevo_administrador)
+                    db.session.commit()
+                    
+                    msg = Message("Credenciales de acceso - Club Colombia (Administrador)", recipients=[admin_correo])
+                    msg.body = f"""
+                    Estimado/a  {nuevo_admin}, 
+
+                    ¡Nos complace confirmar que tu registro en el Club Colombia se ha completado con éxito! Bienvenido/a a nuestra comunidad.
+                    Estamos encantados de tenerte a bordo y esperamos que disfrutes de todas las ventajas y experiencias que nuestro club 
+                    tiene para ofrecer.
+
+                    Tu cuenta ha sido generada con privilegios de administrador.
+                    A continuación, encontrarás tus datos de inicio de sesión:
+
+                    Cédula: {admin_cedula}
+                    Contraseña: {nueva_contraseña}
+
+                    Recuerda guardar esta información en un lugar seguro para acceder a tu cuenta en cualquier momento.
+
+                    En el Club Colombia, nos esforzamos por brindar a nuestros miembros una experiencia excepcional en cada visita. 
+                    Si tienes alguna pregunta sobre nuestras canchas, torneos, horarios o cualquier otra consulta, no dudes en ponerte 
+                    en contacto con nuestro equipo de atención al cliente. Estamos disponibles para ayudarte en nuestras instalaciones, 
+                    por teléfono o por correo electrónico a clubcolombiapasto@gmail.com.
+
+                    Una vez más, gracias por unirte a nosotros.
+
+                    ¡Bienvenido/a a Club Colombia!
+
+                    Atentamente,
+                    Club Colombia
+                    """
+                    mail.send(msg)
+                    
+                    flash(f'Administrador {nuevo_admin} agregado con éxito. Se envió su contraseña al correo.', 'success')
+                except Exception as e:
+                    db.session.rollback()
+                    flash('Error al registrar el administrador. Por favor, intenta nuevamente.', 'error')
+
+        elif 'delete_user' in request.form:
+            nombre_a_eliminar = request.form['nombre_a_eliminar'].strip()
+            # Búsqueda insensible a mayúsculas/minúsculas
+            usuario = Usuario.query.filter(
+                func.lower(Usuario.nombre) == func.lower(nombre_a_eliminar),
+                Usuario.rol == "usuario"
+            ).first()
+            
+            if usuario:
+                nombre_original = usuario.nombre  # Conserva la capitalización original
+                db.session.delete(usuario)
+                db.session.commit()
+                flash(f'Usuario "{nombre_original}" eliminado correctamente.', 'success')
+            else:
+                flash(f'No se encontró el usuario "{nombre_a_eliminar}".', 'error')
+                
+        elif 'delete_admin' in request.form:
+            admin_a_eliminar = request.form['admin_a_eliminar'].strip()
+            # Búsqueda insensible a mayúsculas/minúsculas
+            admin = Usuario.query.filter(
+                func.lower(Usuario.nombre) == func.lower(admin_a_eliminar),
+                Usuario.rol == "admin"
+            ).first()
+            
+            if admin:
+                nombre_original = admin.nombre  # Conserva la capitalización original
+                db.session.delete(admin)
+                db.session.commit()
+                flash(f'Administrador "{nombre_original}" eliminado correctamente.', 'success')
+            else:
+                flash(f'No se encontró el administrador "{admin_a_eliminar}".', 'error')
+
+    usuarios = Usuario.query.filter_by(rol="usuario").all()
+    administradores = Usuario.query.filter_by(rol="admin").all()
+    return render_template('admin.html', usuarios=usuarios, administradores=administradores)
+
+#buscador usuarios
+@app.route("/adminn", methods=["GET", "POST"])
+def adminn():
+    usuario_encontrado = None
+    cedula_encontrada = None
+    usuario_buscar = None
+
+    # Obtener usuarios desde la base de datos
+    usuarios_db = Usuario.query.all()
+
+    # Convertir usuarios en diccionario {nombre: cedula}
+    nombres_identificaciones = {usuario.nombre.lower(): [usuario.cedula, usuario.rol] for usuario in usuarios_db}
+
+    if request.method == "POST" and "buscador_nombres" in request.form:
+        usuario_buscar = request.form.get("nombre_buscar", "").strip().lower()
+
+        # Buscar ignorando mayúsculas y minúsculas
+        if usuario_buscar in nombres_identificaciones:
+            usuario_encontrado = usuario_buscar
+            cedula_encontrada = nombres_identificaciones[usuario_buscar][0]
+
+
+        else:
+            flash("El usuario no está en la lista.", "error")
+
+    return render_template("buscador_usuario.html", 
+                        usuario_encontrado=usuario_encontrado, 
+                        cedula_encontrada=cedula_encontrada, 
+                        usuario_buscar=usuario_buscar, 
+                        usuarios=nombres_identificaciones)
+
+# Ruta mejorada para mis_reservas con manejo de errores
+@app.route('/mis_reservas')
+def mis_reservas():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario:
+        flash("Usuario no encontrado", "error")
+        return redirect(url_for('index'))
+    
+    ahora = datetime.now(TIMEZONE)
+    fecha_actual_str = ahora.strftime('%d/%m/%Y')
+    hora_actual_str = ahora.strftime('%H:%M')
+    
+    reservas = Reserva.query.filter(
+        Reserva.usuario_id == usuario.id
+    ).order_by(Reserva.fecha.asc(), Reserva.hora.asc()).all()
+    
+    reservas_validas = []
+    for reserva in reservas:
+        try:
+            # Convertir fecha de reserva a objeto datetime con zona horaria
+            dia_r, mes_r, año_r = map(int, reserva.fecha.split('/'))
+            fecha_reserva = datetime(año_r, mes_r, dia_r, tzinfo=TIMEZONE)
+            
+            hora_reserva_min = hora_a_minutos(reserva.hora)
+            if hora_reserva_min == 0:
+                continue
+                
+            tiempo_reserva = fecha_reserva + timedelta(minutes=hora_reserva_min)
+            
+            # Filtrar reservas futuras o del día actual que aún no han pasado
+            if tiempo_reserva > ahora - timedelta(minutes=30):
+                reservas_validas.append({
+                    'id': reserva.id,
+                    'cancha': reserva.cancha,
+                    'fecha': reserva.fecha,
+                    'hora': reserva.hora,
+                    'reservado_por': reserva.reservado_por,
+                    'puede_cancelar': (tiempo_reserva - ahora).total_seconds() > 1800
+                })
+        except:
+            continue
+    
+    return render_template('Mis_reservas.html', reservas=reservas_validas)
+
+@app.route('/cancelar_reserva/<int:reserva_id>', methods=['POST'])
+def cancelar_reserva(reserva_id):
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    reserva = Reserva.query.get(reserva_id)
+    if not reserva:
+        flash("Reserva no encontrada", "error")
+        return redirect(url_for('mis_reservas'))
+    
+    # Verificar que la reserva pertenece al usuario actual
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if reserva.usuario_id != usuario.id:
+        flash("No tienes permiso para cancelar esta reserva", "error")
+        return redirect(url_for('mis_reservas'))
+    
+    ahora = datetime.now()
+    fecha_actual_str = ahora.strftime('%d/%m/%Y')
+    hora_actual_str = ahora.strftime('%H:%M')
+    hora_actual_min = hora_a_minutos(hora_actual_str)
+    
+    hora_reserva_min = hora_a_minutos(reserva.hora)
+    if hora_reserva_min == 0:
+        flash("La reserva tiene un formato de hora inválido", "error")
+        return redirect(url_for('mis_reservas'))
+    
+    # Convertir fecha de reserva a objeto datetime para comparación
+    try:
+        dia_r, mes_r, año_r = map(int, reserva.fecha.split('/'))
+        fecha_reserva = datetime(año_r, mes_r, dia_r)
+    except:
+        flash("Formato de fecha inválido en la reserva", "error")
+        return redirect(url_for('mis_reservas'))
+    
+    # Calcular diferencia de tiempo
+    tiempo_reserva = datetime.combine(fecha_reserva, datetime.min.time()) + timedelta(minutes=hora_reserva_min)
+    tiempo_actual = datetime.now()
+    diferencia = tiempo_reserva - tiempo_actual
+    
+    # Permitir cancelación si faltan más de 30 minutos para la reserva
+    if diferencia.total_seconds() > 1800:  # 30 minutos = 1800 segundos
+        db.session.delete(reserva)
+        db.session.commit()
+        flash("Reserva cancelada con éxito.", "success")
+    else:
+        flash("Solo puedes cancelar reservas con al menos 30 minutos de anticipación.", "error")
+    
+    return redirect(url_for('mis_reservas'))
+
+
+#ESTO ES PARA ENVIAR INFORME  A CUALQUIER CORREO DE LAS RESERVA  POR FICHA DE INICIO Y FINAL
+@app.route('/enviar_informe', methods=['GET', 'POST'])
+def enviar_informe():
+    if request.method == 'POST':
+        correo_destino = request.form['correo']
+        fecha_inicio = request.form['fecha_inicio']
+        fecha_fin = request.form['fecha_fin']
+
+        # Convertir fechas de string a objetos datetime para validación
+        try:
+            dia_i, mes_i, año_i = map(int, fecha_inicio.split('/'))
+            dia_f, mes_f, año_f = map(int, fecha_fin.split('/'))
+            fecha_inicio_dt = datetime(año_i, mes_i, dia_i)
+            fecha_fin_dt = datetime(año_f, mes_f, dia_f)
+            
+            if fecha_fin_dt < fecha_inicio_dt:
+                flash("La fecha final no puede ser anterior a la fecha inicial.", "error")
+                return render_template('informe_reservas.html')
+        except:
+            flash("Formato de fecha incorrecto. Use DD/MM/AAAA.", "error")
+            return render_template('informe_reservas.html')
+
+        # Obtener reservas en el rango de fechas
+        reservas = Reserva.query.all()
+        reservas_filtradas = []
+        
+        for reserva in reservas:
+            try:
+                dia_r, mes_r, año_r = map(int, reserva.fecha.split('/'))
+                fecha_reserva = datetime(año_r, mes_r, dia_r)
+                if fecha_inicio_dt <= fecha_reserva <= fecha_fin_dt:
+                    reservas_filtradas.append(reserva)
+            except:
+                continue  # Si hay error en formato de fecha, saltamos esta reserva
+
+        if not reservas_filtradas:
+            flash(f"No hay reservas registradas entre {fecha_inicio} y {fecha_fin}.", "warning")
+        else:
+            # Generar contenido del correo
+            contenido = f"Reporte de Reservas desde {fecha_inicio} hasta {fecha_fin}:\n\n"
+            for reserva in reservas_filtradas:
+                contenido += f"Cancha: {reserva.cancha}, Fecha: {reserva.fecha}, Hora: {reserva.hora}, Reservado por: {reserva.reservado_por}\n"
+
+            # Enviar correo
+            msg = Message(f"Reporte de Reservas {fecha_inicio} a {fecha_fin}", 
+                         recipients=[correo_destino])
+            msg.body = contenido
+            
+            try:
+                mail.send(msg)
+                flash(f"Informe enviado correctamente a {correo_destino} (Reservas de {fecha_inicio} a {fecha_fin}).", "success")
+            except Exception as e:
+                flash(f"Error al enviar el correo: {str(e)}", "error")
+
+    return render_template('informe_reservas.html')
+
+@app.route('/reserva_admin', methods=['GET', 'POST'])
+def reserva_admin():
+    # Verificación de autenticación y permisos
+    if 'nombre' not in session:
+        flash('Debe iniciar sesión para acceder a esta función', 'error')
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        flash('No tiene permisos de administrador', 'error')
+        return redirect(url_for('index'))
+    
+    # Obtener socios para el dropdown
+    socios = Usuario.query.filter_by(rol="usuario").order_by(Usuario.nombre).all()
+    
+    if request.method == 'POST':
+        # Obtener datos del formulario
+        dia = request.form.get('dia')
+        hora_completa = request.form.get('hora')  # Ej: "7:00-8:00 am"
+        cancha = request.form.get('cancha')
+        nombre_reserva = request.form.get('nombre_reserva', '').strip()
+        socio_id = request.form.get('socio_id')
+        
+        # Validación de campos
+        if not all([dia, hora_completa, cancha, nombre_reserva, socio_id]):
+            flash('Por favor comPlete todos los campos obligatorios', 'error')
+            return render_template('reservas_admin.html', socios=socios)
+        
+        # Procesamiento de fechas
+        hoy = datetime.now()
+        if dia == 'HOY':
+            fecha = hoy.strftime('%d/%m/%Y')
+        else:
+            fecha = (hoy + timedelta(days=1)).strftime('%d/%m/%Y')
+        
+        # Extraer solo la hora inicial (ej: "7:00-8:00 am" -> "7:00")
+        hora = hora_completa.split('-')[0].strip()
+        
+        # Validación de disponibilidad de cancha
+        reserva_existente_cancha = Reserva.query.filter_by(
+            cancha=cancha,
+            fecha=fecha,
+            hora=hora
+        ).first()
+        
+        if reserva_existente_cancha:
+            flash(f'La {cancha} ya está reservada para {hora} del {fecha}', 'error')
+            return render_template('reservas_admin.html', socios=socios)
+        
+        # Verificar que el socio existe
+        socio = Usuario.query.get(socio_id)
+        if not socio:
+            flash('El socio seleccionado no existe en el sistema', 'error')
+            return render_template('reservas_admin.html', socios=socios)
+        
+        #este codigo es para solo pueda reservar un dia 
+        """# Verificar si el socio ya tiene reserva para este día
+        reserva_existente_socio = Reserva.query.filter_by(
+            usuario_id=socio.id,
+            fecha=fecha
+        ).first()
+        
+        if reserva_existente_socio:
+            flash(f'El socio {socio.nombre} ya tiene una reserva para {dia.lower()} ({reserva_existente_socio.cancha} a las {reserva_existente_socio.hora})', 'error')
+            return render_template('reservas_admin.html', socios=socios)"""
+        #este codigo es para que se pueda reservar 2 veces al dia 
+        
+        # Verificar cuántas reservas tiene el socio para este día (nuevo límite de 2)
+        reservas_existentes_socio = Reserva.query.filter_by(
+            usuario_id=socio.id,
+            fecha=fecha
+        ).count()
+        
+        if reservas_existentes_socio >= 2:
+            flash(f'El socio {socio.nombre} ya tiene {reservas_existentes_socio} reservas para este día. El límite es 2 por día.', 'error')
+            return render_template('reservas_admin.html', socios=socios)
+        
+        try:
+            # Crear nueva reserva con el formato condicional
+            if nombre_reserva.lower() == socio.nombre.lower():
+                nombre_mostrar = socio.nombre  # Solo nombre del socio si coinciden
+            else:
+                nombre_mostrar = f"{socio.nombre} / Invitad@: {nombre_reserva}"
+            
+            nueva_reserva = Reserva(
+                usuario_id=socio.id,
+                cancha=cancha,
+                fecha=fecha,
+                hora=hora,
+                reservado_por=nombre_mostrar
+            )
+            
+            db.session.add(nueva_reserva)
+            db.session.commit()
+            
+            # Enviar correo de confirmación
+            try:
+                msg = Message("Reserva realizada - Club Colombia", 
+                             recipients=[socio.correo])
+                msg.body = f"""
+                Estimado/a {socio.nombre},
+                
+                Se ha realizado una reserva a tu nombre:
+                
+                Detalles:
+                - Cancha: {cancha}
+                - Fecha: {fecha}
+                - Hora: {hora_completa}
+                - Nombre en reserva: {nombre_mostrar}
+                - Realizada por: {usuario_actual.nombre} (Administrador)
+                
+                ¡Te esperamos en el club!
+
+                link de la aplicacion :
+                https://reservas-club-colombia-1s11.onrender.com
+
+                
+                Atentamente,
+                Club Colombia
+                """
+                mail.send(msg)
+                flash(f'Se envió notificación por correo a {socio.correo}', 'info')
+            except Exception as e:
+                print(f"Error enviando correo: {str(e)}")
+                flash('Reserva creada pero no se pudo enviar el correo de notificación', 'warning')
+            
+            flash(f'Reserva para {nombre_mostrar} realizada con éxito', 'success')
+            return redirect(url_for('reserva_admin'))
+            
+        except Exception as e:
+            db.session.rollback()
+            print(f"Error en la base de datos: {str(e)}")
+            flash('Ocurrió un error al procesar la reserva. Por favor intente nuevamente.', 'error')
+    
+    return render_template('reservas_admin.html', socios=socios)
+
+@app.route('/canchas_disponibles')
+def canchas_disponibles():
+    """Endpoint AJAX para obtener canchas disponibles"""
+    try:
+        dia = request.args.get('dia')
+        hora = request.args.get('hora')
+        
+        if not dia or not hora:
+            return jsonify({'error': 'Parámetros incompletos'}), 400
+        
+        # Extraer solo la hora inicial (ej: "7:00-8:00 am" -> "7:00")
+        hora_inicio = hora.split('-')[0].strip()
+        
+        # Calcular fecha
+        hoy = datetime.now()
+        fecha = hoy.strftime('%d/%m/%Y') if dia == 'HOY' else (hoy + timedelta(days=1)).strftime('%d/%m/%Y')
+        
+        # Obtener canchas reservadas para esa fecha y hora
+        reservadas = {r.cancha for r in Reserva.query.filter_by(fecha=fecha, hora=hora_inicio).all()}
+        
+        # Generar lista de todas las canchas
+        todas_canchas = [f'cancha{i}' for i in range(1, 7)]
+        
+        # Filtrar disponibles
+        disponibles = [c for c in todas_canchas if c not in reservadas]
+        
+        return jsonify({
+            'success': True,
+            'canchas_disponibles': disponibles,
+            'fecha': fecha,
+            'hora': hora_inicio
+        })
+        
+    except Exception as e:
+        print(f"Error en canchas_disponibles: {str(e)}")
+        return jsonify({'error': 'Error Interno del servidor'}), 500
+
+#esto es para que el administrador pueda cancelar cualquier reserva de los socios 
+
+@app.route('/admin_reservas')
+def admin_reservas():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    search_query = request.args.get('search', '').strip().lower()
+    filter_type = request.args.get('filter', '')
+    
+    ahora = datetime.now(TIMEZONE)
+    fecha_actual_str = ahora.strftime('%d/%m/%Y')
+    hora_actual_str = ahora.strftime('%H:%M')
+    hora_actual_min = hora_a_minutos(hora_actual_str)
+    
+    query = Reserva.query
+    
+    if filter_type == 'today':
+        query = query.filter(Reserva.fecha == fecha_actual_str)
+    elif filter_type == 'tomorrow':
+        manana = ahora + timedelta(days=1)
+        fecha_manana_str = manana.strftime('%d/%m/%Y')
+        query = query.filter(Reserva.fecha == fecha_manana_str)
+    
+    if search_query:
+        query = query.filter(Reserva.reservado_por.ilike(f'%{search_query}%'))
+    
+    reservas_todas = query.order_by(Reserva.fecha.asc(), Reserva.hora.asc()).all()
+    reservas_validas = []
+    
+    for reserva in reservas_todas:
+        if not validar_fecha(reserva.fecha):
+            continue
+            
+        hora_reserva_min = hora_a_minutos(reserva.hora)
+        if hora_reserva_min == 0:
+            continue
+            
+        dia_r, mes_r, año_r = map(int, reserva.fecha.split('/'))
+        fecha_reserva = datetime(año_r, mes_r, dia_r, tzinfo=TIMEZONE)
+        
+        tiempo_reserva = fecha_reserva + timedelta(minutes=hora_reserva_min)
+        
+        if tiempo_reserva > ahora - timedelta(minutes=30):
+            reservas_validas.append(reserva)
+    
+    return render_template('admin_reservas.html', 
+                         reservas=reservas_validas, 
+                         search_query=search_query,
+                         filter_type=filter_type)
+
+# Modifica la función cancelar_reserva_admin
+@app.route('/cancelar_reserva_admin/<int:reserva_id>', methods=['POST'])
+def cancelar_reserva_admin(reserva_id):
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    reserva = Reserva.query.get(reserva_id)
+    
+    if reserva:
+        ahora = datetime.now(TIMEZONE)
+        fecha_actual_str = ahora.strftime('%d/%m/%Y')
+        hora_actual_str = ahora.strftime('%H:%M')
+        hora_actual_min = hora_a_minutos(hora_actual_str)
+        hora_reserva_min = hora_a_minutos(reserva.hora)
+        
+        if hora_reserva_min == 0:
+            flash("La reserva tiene un formato de hora inválido", "error")
+        else:
+            dia_r, mes_r, año_r = map(int, reserva.fecha.split('/'))
+            fecha_reserva = datetime(año_r, mes_r, dia_r, tzinfo=TIMEZONE)
+            tiempo_reserva = fecha_reserva + timedelta(minutes=hora_reserva_min)
+            
+            if tiempo_reserva > ahora - timedelta(minutes=30):
+                usuario_reserva = Usuario.query.get(reserva.usuario_id)
+                
+                db.session.delete(reserva)
+                db.session.commit()
+                
+                try:
+                    msg = Message("Reserva Cancelada - Club Colombia", 
+                                 recipients=[usuario_reserva.correo])
+                    msg.body = f"""
+                    Estimado/a {usuario_reserva.nombre},
+                    
+                    Lamentamos informarte que el administrador ha cancelado tu reserva:
+                    
+                    Cancha: {reserva.cancha}
+                    Fecha: {reserva.fecha}
+                    Hora: {reserva.hora}
+                    
+                    Si tienes alguna pregunta, por favor contáctanos.
+                    
+                    Atentamente,
+                    Club Colombia
+                    """
+                    mail.send(msg)
+                    flash(f'Reserva de {reserva.reservado_por} cancelada correctamente y notificación enviada.', 'success')
+                except Exception as e:
+                    print(f"Error enviando correo: {e}")
+                    flash(f'Reserva de {reserva.reservado_por} cancelada pero no se pudo enviar la notificación.', 'warning')
+            else:
+                flash('No se puede cancelar la reserva porque ya ha pasado su horario.', 'error')
+    else:
+        flash('La reserva no existe o ya fue cancelada.', 'error')
+    
+    return redirect(url_for('admin_reservas'))
+
+
+
+#CAMBIAR IMAGENES CAMBIAR IMAGENES CAMBIAR IMAGENES CAMBIAR IMAGENES 
+
+@app.route('/admin_cambiar_imagen', methods=['GET', 'POST'])
+def admin_cambiar_imagen():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    # Inicializar configuraciones si no existen
+    with app.app_context():
+        for i in range(1, 7):
+            cancha = f"cancha{i}"
+            if not ConfiguracionCancha.query.filter_by(cancha_numero=cancha).first():
+                nueva_config = ConfiguracionCancha(
+                    cancha_numero=cancha,
+                    imagen_actual="imagen_cancha_normal.png",
+                    cambiado_por="Sistema"
+                )
+                db.session.add(nueva_config)
+        db.session.commit()
+    
+    if request.method == 'POST':
+        cancha_seleccionada = request.form['cancha']
+        nueva_imagen = request.form['imagen']
+        
+        config = ConfiguracionCancha.query.filter_by(cancha_numero=cancha_seleccionada).first()
+        if config:
+            config.imagen_actual = nueva_imagen
+            config.fecha_cambio = datetime.utcnow()
+            config.cambiado_por = usuario_actual.nombre
+            db.session.commit()
+            flash(f'Imagen de {cancha_seleccionada} cambiada a {nueva_imagen}', 'success')
+        else:
+            flash('Error al encontrar la configuración de la cancha', 'error')
+        
+        return redirect(url_for('admin_cambiar_imagen'))
+    
+    # Obtener configuraciones actuales
+    configuraciones = ConfiguracionCancha.query.order_by(ConfiguracionCancha.cancha_numero).all()
+    
+    return render_template('admin_cambiar_imagen.html', configuraciones=configuraciones)
+
+@app.route('/restablecer_imagen/<int:config_id>', methods=['POST'])
+def restablecer_imagen(config_id):
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    config = ConfiguracionCancha.query.get(config_id)
+    if config:
+        config.imagen_actual = "imagen_cancha_normal.png"
+        config.fecha_cambio = datetime.utcnow()
+        config.cambiado_por = usuario_actual.nombre
+        db.session.commit()
+        flash(f'Imagen de {config.cancha_numero} restablecida a normal', 'success')
+    
+    return redirect(url_for('admin_cambiar_imagen'))
+
+#ESto es para recuperar contraseña 
+# Ruta para mostrar el formulario de recuperación
+@app.route('/recuperar_contraseña', methods=['GET'])
+def recuperar_contraseña():
+    return render_template('recuperar_contraseña.html')
+
+# Ruta para procesar la recuperación
+@app.route('/procesar_recuperacion', methods=['POST'])
+def procesar_recuperacion():
+    correo = request.form['correo'].strip().lower()
+    cedula = request.form['cedula'].strip()
+    
+    # Buscar usuario por correo y cédula
+    usuario = Usuario.query.filter(
+        func.lower(Usuario.correo) == correo,
+        Usuario.cedula == cedula
+    ).first()
+    
+    if not usuario:
+        return render_template('recuperar_contraseña.html', 
+                            mensaje='No se encontró un usuario con esos datos. Verifica tu correo y cédula.',
+                            exito=False)
+    
+    # Generar nueva contraseña (4 dígitos como en tu función original)
+    nueva_contraseña = generar_contraseña()
+    
+    try:
+        # Actualizar contraseña en la base de datos
+        usuario.contraseña = nueva_contraseña
+        db.session.commit()
+        
+        # Enviar correo con la nueva contraseña
+        msg = Message("Recuperación de Contraseña - Club Colombia", 
+                     recipients=[usuario.correo])
+        msg.body = f"""
+        Estimado/a {usuario.nombre},
+
+        Hemos generado una nueva contraseña para tu cuenta en el Club Colombia:
+
+        Cédula: {usuario.cedula}
+        Nueva contraseña: {nueva_contraseña}
+
+        link de la aplicacion:
+        https://reservas-club-colombia-1s11.onrender.com
+
+        Esta será tu contraseña permanente hasta que solicites otro cambio a través del sistema de recuperación.
+
+        Si no solicitaste este cambio, por favor contacta inmediatamente al administrador del sistema.
+
+        Atentamente,
+        Club Colombia
+        """
+        mail.send(msg)
+        
+        return render_template('recuperar_contraseña.html', 
+                            mensaje=f'Se ha enviado una nueva contraseña a {usuario.correo}',
+                            exito=True)
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error al procesar recuperación: {str(e)}")
+        return render_template('recuperar_contraseña.html', 
+                            mensaje='Ocurrió un Error al procesar tu solicitud. Por favor intenta nuevamente.',
+                            exito=False)
+
+
+
+if __name__ == '__main__':
+    app.run(debug=True)
+    

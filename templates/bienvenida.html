@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="tituloBienvenida">Bienvenida</title>
+    <link rel="stylesheet" href="{{url_for('static', filename='styles_bienvenida.css')}}">
+
+</head>
+<body>  
+    <header>
+        <nav class="nav">
+            <div class="logo"> BIENVENIDA
+                <!--<img src="{{ url_for('static', filename='img/clud_teniss_pasto.png') }}" alt="Logo" width="40" height="40">-->
+            </div>
+            <ul class="menu">
+                <li><a href="/mis_reservas"> Mis_reservas </a></li>
+                <li><a href="/"> Volver </a></li>     
+            </ul>
+        </nav>
+    </header>
+
+    <br>
+    {% if nombre %} 
+        <h2 class="bienvenida ">BIENVENID@@ ' {{ nombre }} ' AL AREÁ DE RESERVAS </h2>
+    {% endif %}
+    <br>
+    <br>
+    <div class="image-container">
+        <img id="imagen-cambioo" src="{{url_for('static', filename='img/imtenis5.png')}}" alt="logo" width="300" height="300">
+    </div>
+    <script>
+        let imagenes = [
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis1.png') }}",
+            "{{ url_for('static', filename='img/imtenis2.png') }}",
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis5.png') }}"
+        ];
+        
+        let index = 0;
+        setInterval(() => {
+            index = (index + 1) % imagenes.length;
+            document.getElementById("imagen-cambioo").src = imagenes[index]; 
+        }, 3000); // Ajusta el tiempo aquí (5000 = 5 segundos, 3000 = 3 segundos, etc.)
+    </script>
+
+    <br>
+    <h1 class="sud_titulo"> RESERVAS DEPORTIVAS </h1>
+    <form action="{{url_for('hoy_mañana')}}" method="get">
+        <h2 class="primer_p_b">↓ HAS CLICK ↓</h2>
+        <button type="submit">TENIS</button>
+    </form>
+
+
+    
+
+    
+</body>
+</html>

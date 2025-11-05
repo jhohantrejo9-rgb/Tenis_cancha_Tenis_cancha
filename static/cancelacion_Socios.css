@@ -1,0 +1,306 @@
+body {
+    font-family: 'Arial', sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #f5f5f5;
+}
+
+header {
+    background-color: black;
+    color: white;
+    padding: 3px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+.nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.logo {
+    font-size: 15px;
+    font-weight: bold;
+    font-family: serif, sans-serif;
+}
+
+.menu {
+    list-style: none;
+    display: flex;
+    gap: 1rem;
+}
+
+.menu a {
+    color: white;
+    text-decoration: none;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    transition: background-color 0.3s;
+}
+
+.menu a:hover {
+    background-color: black;
+}
+
+h1 {
+    text-align: center;
+    margin: 2rem 0;
+    color: black;
+    font-family: serif, sans-serif;
+    font-size: 40px;
+}
+
+.search-container {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 2rem;
+}
+
+.search-box {
+    padding: 0.8rem;
+    width: 300px;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    border: 3px solid #ccc;
+    font-size: 1rem;
+}
+
+input {
+    padding: 10px;
+    margin: 10px;
+    border-radius: 5px;
+    border: 3px solid #ccc;
+}
+
+.search-button {
+    padding: 10px 20px;
+    background-color: black;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+    font-family: serif, sans-serif;
+}
+
+.search-button:hover {
+    background-color: silver;
+    
+}
+
+.reservas-container {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    padding: 0 2rem;
+    margin-bottom: 3rem;
+}
+
+.reserva-card {
+    background-color: white;
+    border-radius: 8px;
+    padding: 1.5rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    transition: transform 0.3s;
+}
+
+.reserva-card:hover {
+    transform: translateY(-5px);
+    
+}
+
+.reserva-header {
+    border-bottom: 1px solid #eee;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+}
+
+.reserva-title {
+    font-size: 1.2rem;
+    color: #2c3e50;
+    margin: 0;
+}
+
+.reserva-user {
+    font-size: 1rem;
+    color: #7f8c8d;
+    margin: 0.5rem 0;
+}
+
+.reserva-details {
+    margin-bottom: 1.5rem;
+}
+
+.reserva-detail {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+
+.detail-label {
+    font-weight: bold;
+    color: #34495e;
+}
+
+.detail-value {
+    color: #2c3e50;
+}
+
+.cancel-button {
+    width: 100%;
+    padding: 0.8rem;
+    background-color: #2E7D32;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 1rem;
+    transition: background-color 0.3s;
+}
+
+.cancel-button:hover {
+    background-color: #c0392b;
+}
+
+.no-reservas {
+    text-align: center;
+    grid-column: 1 / -1;
+    color: #7f8c8d;
+    font-size: 1.2rem;
+    padding: 2rem;
+}
+
+.filter-options {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.filter-button {
+    padding: 10px 20px;
+    background-color: #2E7D32;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+    font-family: serif, sans-serif;
+    text-decoration: none;
+}
+
+.filter-button:hover {
+    background-color: silver;
+}
+
+
+
+li {
+    font-family: serif, sans-serif;
+}
+
+
+
+
+
+@media screen and (max-width: 600px) {
+    body {
+        padding: 10px;
+    }
+
+    h1 {
+        font-size: 28px;
+        margin: 1.5rem 0;
+    }
+
+    .search-container {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .search-box {
+        width: 90%;
+        font-size: 1rem;
+    }
+
+    .search-button {
+        width: 90%;
+        margin-top: 10px;
+    }
+
+    .filter-options {
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .filter-button {
+        width: 90%;
+        font-size: 14px;
+    }
+
+    .reservas-container {
+        grid-template-columns: repeat(2, 1fr);
+        padding: 0 1rem;
+        gap: 1rem;
+    }
+
+    .reserva-card {
+        padding: 1rem;
+    }
+
+    .reserva-title {
+        font-size: 1rem;
+    }
+
+    .reserva-user,
+    .detail-value,
+    .detail-label {
+        font-size: 0.9rem;
+    }
+
+    .cancel-button {
+        font-size: 0.9rem;
+        padding: 0.6rem;
+    }
+
+    .nav {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 10px;
+    }
+
+    .menu {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-left: 0;
+        margin-top: 10px;
+        width: 100%;
+    }
+
+    .menu li {
+        width: 48%;
+        margin: 0;
+    }
+
+    .menu li a {
+        display: block;
+        width: 100%;
+        text-align: center;
+        padding: 8px 0;
+        font-size: 14px;
+        background-color: #333;
+        border-radius: 5px;
+    }
+
+    .menu li a:hover {
+        background: #fff;
+        color: #000;
+    }
+
+    .logo {
+        font-size: 13px;
+        margin-bottom: 10px;
+    }
+}

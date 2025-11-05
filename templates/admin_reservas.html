@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{url_for('static', filename='cancelacion_Socios.css')}}">
+    <title>Reservas de Usuarios</title>
+
+</head>
+<body>
+    <header>
+        <nav class="nav">
+            <div class="logo">ADMINISTRADOR / RESERVAS</div>
+            <ul class="menu">
+                <li><a href="/admin">Volver al Panel</a></li>
+            </ul>
+        </nav>
+    </header>
+    
+    <h1>Reservas de Usuarios</h1>
+    
+    <div class="search-container">
+        <form method="GET" action="{{ url_for('admin_reservas') }}">
+            <input type="text" name="search" class="search-box" placeholder="Buscar por nombre de usuario..." value="{{ search_query if search_query }}">
+            <button type="submit" class="search-button">Buscar</button>
+        </form>
+    </div>
+    
+    <div class="filter-options">
+        <a href="{{ url_for('admin_reservas') }}?filter=today" class="filter-button {% if filter_type == 'today' %}active{% endif %}">Hoy</a>
+        <a href="{{ url_for('admin_reservas') }}?filter=tomorrow" class="filter-button {% if filter_type == 'tomorrow' %}active{% endif %}">Mañana</a>
+        <a href="{{ url_for('admin_reservas') }}" class="filter-button {% if not filter_type %}active{% endif %}">Todas</a>
+    </div>
+    
+    <div class="reservas-container">
+        {% if reservas %}
+            {% for reserva in reservas %}
+                <div class="reserva-card">
+                    <div class="reserva-header">
+                        <h3 class="reserva-title">Reserva #{{ reserva.id }}</h3>
+                        <p class="reserva-user">Usuario: {{ reserva.reservado_por }}</p>
+                    </div>
+                    
+                    <div class="reserva-details">
+                        <div class="reserva-detail">
+                            <span class="detail-label">Cancha:</span>
+                            <span class="detail-value">{{ reserva.cancha }}</span>
+                        </div>
+                        <div class="reserva-detail">
+                            <span class="detail-label">Fecha:</span>
+                            <span class="detail-value">{{ reserva.fecha }}</span>
+                        </div>
+                        <div class="reserva-detail">
+                            <span class="detail-label">Hora:</span>
+                            <span class="detail-value">{{ reserva.hora }}</span>
+                        </div>
+                    </div>
+                    
+                    <form action="{{ url_for('cancelar_reserva_admin', reserva_id=reserva.id) }}" method="post">
+                        <button type="submit" class="cancel-button">Cancelar Reserva</button>
+                    </form>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="no-reservas">
+                <p>No se encontraron reservas</p>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

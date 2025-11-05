@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='informe_reservas.css') }}">
+    <title>Informe de Reservas</title>
+    <!-- Font Awesome para el ícono -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- Bootstrap Datepicker CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/css/bootstrap-datepicker.min.css">
+</head>
+<body>
+    <header>
+        <nav class="nav">
+            <div class="logo">Informe de Reservas</div>
+            <ul class="menu">
+                <li><a href="/admin">Volver</a></li>
+            </ul>
+        </nav>
+    </header>
+    <center>
+        <section class="contenedor-reserva">
+            <h1>Generar Informe de Reservas</h1>
+            <form action="{{ url_for('enviar_informe') }}" method="post">
+                <div class="form-group">
+                    <label for="fecha_inicio">Fecha de Inicio:</label>
+                    <div class="input-with-calendar">
+                        <input type="text" id="fecha_inicio" name="fecha_inicio" placeholder="DD/MM/AAAA" required readonly>
+                        <div class="calendar-icon-container">
+                            <i class="fas fa-calendar-alt calendar-icon" id="icono_calendario_inicio"></i>
+                            <div class="calendar-container" id="calendario_inicio"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="fecha_fin">Fecha de Fin:</label>
+                    <div class="input-with-calendar">
+                        <input type="text" id="fecha_fin" name="fecha_fin" placeholder="DD/MM/AAAA" required readonly>
+                        <div class="calendar-icon-container">
+                            <i class="fas fa-calendar-alt calendar-icon" id="icono_calendario_fin"></i>
+                            <div class="calendar-container" id="calendario_fin"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="correo">Correo Electrónico:</label>
+                    <input type="email" name="correo" placeholder="Ingrese el correo destino" required>
+                </div>
+                <button type="submit">Generar y Enviar Informe</button>
+            </form>
+            <!-- Mensajes flash -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </section>
+    </center>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/js/bootstrap-datepicker.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/locales/bootstrap-datepicker.es.min.js"></script>
+    <script>
+        $(document).ready(function(){
+            // Configuración del datepicker para fecha inicio
+            $('#calendario_inicio').datepicker({
+                format: 'dd/mm/yyyy',
+                language: 'es',
+                autoclose: true,
+                todayHighlight: true
+            }).on('changeDate', function(e) {
+                $('#fecha_inicio').val(e.format('dd/mm/yyyy'));
+                $('#calendario_inicio').hide();
+            });
+
+            // Configuración del datepicker para fecha fin
+            $('#calendario_fin').datepicker({
+                format: 'dd/mm/yyyy',
+                language: 'es',
+                autoclose: true,
+                todayHighlight: true
+            }).on('changeDate', function(e) {
+                $('#fecha_fin').val(e.format('dd/mm/yyyy'));
+                $('#calendario_fin').hide();
+            });
+
+            // Ocultar calendarios al inicio
+            $('#calendario_inicio').hide();
+            $('#calendario_fin').hide();
+
+            // Mostrar/ocultar calendario inicio
+            $('#icono_calendario_inicio').click(function(e) {
+                e.stopPropagation();
+                $('#calendario_fin').hide();
+                $('#calendario_inicio').toggle();
+            });
+
+            // Mostrar/ocultar calendario fin
+            $('#icono_calendario_fin').click(function(e) {
+                e.stopPropagation();
+                $('#calendario_inicio').hide();
+                $('#calendario_fin').toggle();
+            });
+
+            // Ocultar calendarios al hacer clic en cualquier parte del documento
+            $(document).click(function() {
+                $('#calendario_inicio').hide();
+                $('#calendario_fin').hide();
+            });
+
+            // Evitar que el clic en el calendario propague al documento
+            $('.calendar-container').click(function(e) {
+                e.stopPropagation();
+            });
+        });
+    </script>
+</body>
+</html>

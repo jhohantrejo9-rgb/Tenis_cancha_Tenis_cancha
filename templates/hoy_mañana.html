@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="tituloBienvenida">Bienvenida</title>
+    <link rel="stylesheet" href="{{url_for('static',filename='hoy_mañana.css')}}">
+</head>
+<body>
+    <header>
+        <nav class="nav">
+            <div class="logo">HOY   / MAÑANA</div>
+            <ul class="menu">
+                <li><a href="/bienvenida"> Volver </a></li>
+                
+            </ul>
+        </nav>
+    </header>
+    <h1 class="sud_titulo"> ★ DÍAS VÁLIDOS DE RESERVA ★ </h1>
+    <form action="{{url_for('horas')}}" method="get">
+        <br>
+        <div class="image-container">
+            <img id="imagen-cambioo" src="{{url_for('static', filename='img/imtenis2.png')}}" alt="logo" width="300" height="300">
+            <img id="imagen-cambiooo" src="{{url_for('static', filename='img/imtenis5.png')}}" alt="logo" width="300" height="300">
+            <img id="imagen-cambioooo" src="{{url_for('static', filename='img/imtenis1.png')}}" alt="logo" width="300" height="300">
+        </div>
+        <br>
+        <p class="primer_p_b">↓ HAS CLICK ↓</p>
+        <button type="submit" name="day" value="HOY">HOY</button>
+        <button type="submit" name="day" value="MAÑANA">MAÑANA</button>
+    </form>
+    <!--esto es para el primero circulo de imagenes-->
+    <script>
+        let imagenes = [
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis1.png') }}",
+            "{{ url_for('static', filename='img/imtenis2.png') }}",
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis5.png') }}"
+        ];
+        
+        let index = 0;
+        setInterval(() => {
+            index = (index + 1) % imagenes.length;
+            document.getElementById("imagen-cambioo").src = imagenes[index]; 
+        }, 3000); // Ajusta el tiempo aquí (5000 = 5 segundos, 3000 = 3 segundos, etc.)
+    </script>
+    <!--esto es para el segundo circulo de imagenes-->
+    <script>
+        let imageness = [
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis1.png') }}",
+            "{{ url_for('static', filename='img/imtenis2.png') }}",
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis5.png') }}"
+        ];
+        
+        let indexx = 0;
+        setInterval(() => {
+            index = (index + 1) % imagenes.length;
+            document.getElementById("imagen-cambiooo").src = imagenes[index]; 
+        }, 3000); // Ajusta el tiempo aquí (5000 = 5 segundos, 3000 = 3 segundos, etc.)
+    </script>
+    <!--esto es para el tercero circulo de imagenes-->
+    <script>
+        let imagenesss = [
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis1.png') }}",
+            "{{ url_for('static', filename='img/imtenis2.png') }}",
+            "{{ url_for('static', filename='img/imtenis.png') }}",
+            "{{ url_for('static', filename='img/imtenis5.png') }}"
+        ];
+        
+        let indexxx = 0;
+        setInterval(() => {
+            index = (index + 1) % imagenes.length;
+            document.getElementById("imagen-cambioooo").src = imagenes[index]; 
+        }, 3000); // Ajusta el tiempo aquí (5000 = 5 segundos, 3000 = 3 segundos, etc.)
+    </script>
+
+</body>
+</html>
