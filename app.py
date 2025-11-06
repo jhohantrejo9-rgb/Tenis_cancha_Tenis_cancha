@@ -459,8 +459,10 @@ def admin():
             else:
                 flash(f'No se encontró el administrador "{admin_a_eliminar}".', 'error')
 
-    usuarios = Usuario.query.filter_by(rol="usuario").all()
-    administradores = Usuario.query.filter_by(rol="admin").all()
+    # Solo los primeros 50 usuarios
+    usuarios = Usuario.query.filter_by(rol="usuario").limit(50).all()
+    administradores = Usuario.query.filter_by(rol="admin").limit(50).all()
+
     return render_template('admin.html', usuarios=usuarios, administradores=administradores)
 
 #buscador usuarios
@@ -468,31 +470,33 @@ def admin():
 def adminn():
     usuario_encontrado = None
     cedula_encontrada = None
+    rol_encontrado = None
     usuario_buscar = None
-
-    # Obtener usuarios desde la base de datos
-    usuarios_db = Usuario.query.all()
-
-    # Convertir usuarios en diccionario {nombre: cedula}
-    nombres_identificaciones = {usuario.nombre.lower(): [usuario.cedula, usuario.rol] for usuario in usuarios_db}
 
     if request.method == "POST" and "buscador_nombres" in request.form:
         usuario_buscar = request.form.get("nombre_buscar", "").strip().lower()
 
-        # Buscar ignorando mayúsculas y minúsculas
-        if usuario_buscar in nombres_identificaciones:
-            usuario_encontrado = usuario_buscar
-            cedula_encontrada = nombres_identificaciones[usuario_buscar][0]
+        # Buscar directamente en la base de datos (sin cargar toda la tabla)
+        usuario = Usuario.query.filter(func.lower(Usuario.nombre) == usuario_buscar).first()
 
-
+        if usuario:
+            usuario_encontrado = usuario.nombre
+            cedula_encontrada = usuario.cedula
+            rol_encontrado = usuario.rol
         else:
             flash("El usuario no está en la lista.", "error")
 
-    return render_template("buscador_usuario.html", 
-                        usuario_encontrado=usuario_encontrado, 
-                        cedula_encontrada=cedula_encontrada, 
-                        usuario_buscar=usuario_buscar, 
-                        usuarios=nombres_identificaciones)
+    # Para mostrar los usuarios en la página (solo opcionalmente algunos recientes o paginados)
+    usuarios = Usuario.query.limit(50).all()  # evita cargar toda la tabla
+
+    return render_template(
+        "buscador_usuario.html",
+        usuario_encontrado=usuario_encontrado,
+        cedula_encontrada=cedula_encontrada,
+        rol_encontrado=rol_encontrado,
+        usuario_buscar=usuario_buscar,
+        usuarios=usuarios
+    )
 
 # Ruta mejorada para mis_reservas con manejo de errores
 @app.route('/mis_reservas')
