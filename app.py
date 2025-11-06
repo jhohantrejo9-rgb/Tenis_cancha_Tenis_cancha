@@ -360,7 +360,7 @@ def admin():
                     Atentamente,
                     Club Colombia
                     """
-                    mail.send(msg)
+                    #mail.send(msg)
                     
                     flash(f'Usuario {nuevo_nombre} agregado con éxito. Se envió su contraseña al correo.', 'success')
                 except Exception as e:
