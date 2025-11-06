@@ -33,7 +33,8 @@ app.config['MAIL_PORT'] = 587
 app.config['MAIL_USE_TLS'] = True
 app.config['MAIL_USERNAME'] = 'trejostiven62@gmail.com'
 app.config['MAIL_PASSWORD'] = 'dsfi xyru pevl fizn'
-app.config['MAIL_DEFAULT_SENDER'] = 'tucorreo@gmail.com'
+#app.config['MAIL_DEFAULT_SENDER'] = 'tucorreo@gmail.com'
+app.config['MAIL_USE_SSL'] = False
 
 
 
@@ -360,7 +361,7 @@ def admin():
                     Atentamente,
                     Club Colombia
                     """
-                    #mail.send(msg)
+                    mail.send(msg)
                     
                     flash(f'Usuario {nuevo_nombre} agregado con éxito. Se envió su contraseña al correo.', 'success')
                 except Exception as e:
