@@ -19,13 +19,15 @@ app.secret_key = 'your_secret_key'
 TIMEZONE = pytz.timezone('America/Bogota')
 # Configuración de la base de datos
 # Configuración de la base de datos PostgreSQL (usa TU URL real de Render)
-app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://tenis_basedatos_user:XlRtKnLvEiL6A2DeK88sEbSQufPPPwEh@dpg-d46hppre5dus73aqmlig-a.virginia-postgres.render.com/tenis_basedatos?sslmode=require' 
+app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://tenis_basedatos_user:XlRtKnLvEiL6A2DeK88sEbSQufPPPwEh@dpg-d46hppre5dus73aqmlig-a.internal/tenis_basedatos?sslmode=require'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
     'connect_args': {
         'options': '-c timezone=America/Bogota'
     }
 }
+
+
 
 # Configuración de Flask-Mail
 app.config['MAIL_SERVER'] = 'smtp.gmail.com'
@@ -35,7 +37,6 @@ app.config['MAIL_USERNAME'] = 'trejostiven62@gmail.com'
 app.config['MAIL_PASSWORD'] = 'dsfi xyru pevl fizn'
 #app.config['MAIL_DEFAULT_SENDER'] = 'tucorreo@gmail.com'
 app.config['MAIL_USE_SSL'] = False
-
 
 
 mail = Mail(app)
