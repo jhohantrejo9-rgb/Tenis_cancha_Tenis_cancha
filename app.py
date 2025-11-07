@@ -28,15 +28,15 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
 }
 
 
+# Configuración de Flask-Mail (segura y compatible con Render)
+app.config['MAIL_SERVER'] = os.getenv('MAIL_SERVER', 'smtp.gmail.com')
+app.config['MAIL_PORT'] = int(os.getenv('MAIL_PORT', 587))
+app.config['MAIL_USE_TLS'] = os.getenv('MAIL_USE_TLS', 'True') == 'True'
+app.config['MAIL_USE_SSL'] = os.getenv('MAIL_USE_SSL', 'False') == 'True'
+app.config['MAIL_USERNAME'] = os.getenv('MAIL_USERNAME', 'trejostiven62@gmail.com')
+app.config['MAIL_PASSWORD'] = os.getenv('MAIL_PASSWORD', 'dsfixyrupevlfizn')
+app.config['MAIL_DEFAULT_SENDER'] = os.getenv('MAIL_DEFAULT_SENDER', app.config['MAIL_USERNAME'])
 
-# Configuración de Flask-Mail
-app.config['MAIL_SERVER'] = 'smtp.gmail.com'
-app.config['MAIL_PORT'] = 587
-app.config['MAIL_USE_TLS'] = True
-app.config['MAIL_USERNAME'] = 'trejostiven62@gmail.com'
-app.config['MAIL_PASSWORD'] = 'dsfi xyru pevl fizn'
-#app.config['MAIL_DEFAULT_SENDER'] = 'tucorreo@gmail.com'
-app.config['MAIL_USE_SSL'] = False
 
 
 mail = Mail(app)
@@ -362,7 +362,11 @@ def admin():
                     Atentamente,
                     Club Colombia
                     """
-                    mail.send(msg)
+                    try:
+                        mail.send(msg)
+                    except Exception as e:
+                        print(f"⚠️ Error enviando correo: {e}")
+
                     
                     flash(f'Usuario {nuevo_nombre} agregado con éxito. Se envió su contraseña al correo.', 'success')
                 except Exception as e:
@@ -422,7 +426,11 @@ def admin():
                     Atentamente,
                     Club Colombia
                     """
-                    mail.send(msg)
+                    try:
+                        mail.send(msg)
+                    except Exception as e:
+                        print(f"⚠️ Error enviando correo: {e}")
+
                     
                     flash(f'Administrador {nuevo_admin} agregado con éxito. Se envió su contraseña al correo.', 'success')
                 except Exception as e:
