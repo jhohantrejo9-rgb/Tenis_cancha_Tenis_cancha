@@ -69,6 +69,40 @@ class ConfiguracionCancha(db.Model):
     fecha_cambio = db.Column(db.DateTime, default=datetime.utcnow)
     cambiado_por = db.Column(db.String(100), nullable=False)
 
+# Añade este modelo después de los otros modelos en app.py estons modelos son del ranking de jugadores 
+class Jugador(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
+    categoria = db.Column(db.String(20), nullable=False)
+    puntos = db.Column(db.Integer, default=0)
+    imagen = db.Column(db.String(100), default='default_player.jpg')
+    
+    # Relación
+    usuario = db.relationship('Usuario', backref='jugador')
+
+
+class Reto(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    jugador_retador_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
+    jugador_retado_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=False)
+    estado = db.Column(db.String(20), default='pendiente')  # 'pendiente', 'aceptado', 'rechazado'
+    fecha = db.Column(db.DateTime, default=datetime.utcnow)
+    mensaje = db.Column(db.String(500))  # Mensaje opcional con el reto
+    
+    # Relaciones
+    retador = db.relationship('Usuario', foreign_keys=[jugador_retador_id])
+    retado = db.relationship('Usuario', foreign_keys=[jugador_retado_id])
+
+class Notificacion(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'))
+    mensaje = db.Column(db.String(200))
+    leida = db.Column(db.Boolean, default=False)
+    fecha = db.Column(db.DateTime, default=datetime.utcnow)
+    tipo = db.Column(db.String(50))  # 'reto', 'mensaje', etc.  # 'reto_pendiente', 'reto_aceptado', 'reto_rechazado', 'reto_enviado'
+    datos_extra = db.Column(db.JSON)  # Para guardar info adicional como ID del reto
+
+
 # Crear tablas y administrador inicial
 with app.app_context():
     db.create_all()
@@ -1068,7 +1102,653 @@ def procesar_recuperacion():
                             exito=False)
 
 
+
     
+
+
+
+
+
+#ESTA FUNCION ES PARA EL RAKING DE LOS JUGADORES  
+#ESTA FUNCION ES PARA EL RAKING DE LOS JUGADORES  
+
+# Ruta para usuarios
+@app.route('/ranking')
+def ranking():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    return render_template('ranking.html', user_id=usuario_actual.id)
+
+@app.route('/get_jugadores')
+def get_jugadores():
+    categoria = request.args.get('categoria')
+    
+    # Obtener usuario actual pero NO excluirlo de la consulta
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    
+    # Solo excluir administradores, pero incluir al usuario actual
+    jugadores = Jugador.query.filter_by(categoria=categoria)\
+        .join(Usuario)\
+        .filter(Usuario.rol != 'admin')\
+        .order_by(Jugador.puntos.desc()).all()
+    
+    return jsonify([{
+        'id': j.usuario.id,
+        'nombre': j.usuario.nombre,
+        'categoria': j.categoria,
+        'puntos': j.puntos,
+        'imagen': j.imagen,
+        'es_mismo_usuario': j.usuario.id == usuario_actual.id  # ← AGREGAR ESTA LÍNEA
+    } for j in jugadores])
+
+# Agregar estas rutas nuevas para manejar retos
+@app.route('/get_usuarios_para_retar')
+def get_usuarios_para_retar():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    # Obtener todos los usuarios excepto el actual
+    usuarios = Usuario.query.filter(Usuario.nombre != session['nombre']).all()
+    return jsonify([{
+        'id': u.id,
+        'nombre': u.nombre
+    } for u in usuarios])
+
+@app.route('/enviar_reto_usuario', methods=['POST'])
+def enviar_reto_usuario():
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'error': 'No autorizado'}), 401
+
+    data = request.get_json()
+    retador = Usuario.query.filter_by(nombre=session['nombre']).first()
+    retado_id = data['retado_id']
+    retado = Usuario.query.get(retado_id)
+
+    if not retador or not retado:
+        return jsonify({'success': False, 'error': 'Usuario no encontrado'})
+
+    # Verificar que el retado no sea el mismo que el retador
+    if retador.id == retado.id:
+        return jsonify({'success': False, 'error': 'No puedes retarte a ti mismo'})
+
+    # Verificar que el retado no sea administrador
+    if retado.rol == 'admin':
+        return jsonify({'success': False, 'error': 'No puedes retar a un administrador'})
+
+    # Verificar si ya existe un reto pendiente entre estos usuarios
+    reto_existente = Reto.query.filter(
+        ((Reto.jugador_retador_id == retador.id) & 
+         (Reto.jugador_retado_id == retado.id) &
+         (Reto.estado == 'pendiente')) | 
+        ((Reto.jugador_retador_id == retado.id) & 
+         (Reto.jugador_retado_id == retador.id) &
+         (Reto.estado == 'pendiente'))
+    ).first()
+
+    if reto_existente:
+        return jsonify({'success': False, 'error': 'Ya existe un reto pendiente entre estos jugadores'})
+
+    # Crear nuevo reto
+    nuevo_reto = Reto(
+        jugador_retador_id=retador.id,
+        jugador_retado_id=retado.id,
+        estado='pendiente',
+        mensaje=data.get('mensaje', '')
+    )
+    db.session.add(nuevo_reto)
+    db.session.commit()
+
+    print(f"DEBUG ENVÍO RETO:")
+    print(f"  - Retador: {retador.nombre} (ID: {retador.id})")
+    print(f"  - Retado: {retado.nombre} (ID: {retado.id})")
+    print(f"  - Notificación para retado: {retado.nombre}")
+
+    # Crear notificación SOLO para el jugador RETADO
+    notificacion_retado = Notificacion(
+        usuario_id=retado.id,  # Esto es CLAVE - debe ser el ID del retado
+        mensaje=f"🎾 {retador.nombre} te ha retado a un partido",
+        tipo='reto_pendiente',
+        datos_extra={
+            'reto_id': nuevo_reto.id,
+            'retador_id': retador.id,
+            'retador_nombre': retador.nombre
+        }
+    )
+    db.session.add(notificacion_retado)
+    
+    # Crear notificación de confirmación para el RETADOR
+    notificacion_retador = Notificacion(
+        usuario_id=retador.id,
+        mensaje=f"📤 Reto enviado a {retado.nombre}",
+        tipo='reto_enviado',
+        datos_extra={
+            'reto_id': nuevo_reto.id,
+            'retado_id': retado.id,
+            'retado_nombre': retado.nombre
+        }
+    )
+    db.session.add(notificacion_retador)
+    
+    db.session.commit()
+
+    return jsonify({
+        'success': True, 
+        'message': f'Reto enviado correctamente a {retado.nombre}',
+        'reto_id': nuevo_reto.id
+    })
+
+@app.route('/get_retos_pendientes')
+def get_retos_pendientes():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario:
+        return jsonify({'error': 'Usuario no encontrado'}), 404
+    
+    retos = Reto.query.filter_by(
+        jugador_retado_id=usuario.id,
+        estado='pendiente'
+    ).join(Usuario, Reto.jugador_retador_id == Usuario.id).add_columns(
+        Usuario.nombre,
+        Reto.id,
+        Reto.fecha
+    ).all()
+    
+    return jsonify([{
+        'id': reto.id,
+        'retador': nombre,
+        'fecha': fecha.strftime('%d/%m/%Y %H:%M')
+    } for reto, nombre, fecha in retos])
+
+@app.route('/check_retos')
+def check_retos():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario:
+        return jsonify({'error': 'Usuario no encontrado'}), 404
+    
+    # Buscar retos pendientes donde el usuario actual es el RETADO
+    reto = Reto.query.filter_by(
+        jugador_retado_id=usuario.id,
+        estado='pendiente'
+    ).first()
+    
+    if reto:
+        retador = Usuario.query.get(reto.jugador_retador_id)
+        return jsonify({
+            'tiene_reto': True,
+            'reto_id': reto.id,
+            'retador': retador.nombre,
+            'mensaje': reto.mensaje
+        })
+    
+    return jsonify({'tiene_reto': False})
+
+@app.route('/responder_reto_usuario', methods=['POST'])
+def responder_reto_usuario():
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'error': 'No autorizado'}), 401
+    
+    data = request.get_json()
+    reto = Reto.query.get(data['reto_id'])
+    
+    if not reto or reto.jugador_retado_id != Usuario.query.filter_by(nombre=session['nombre']).first().id:
+        return jsonify({'success': False, 'error': 'Reto no encontrado o no autorizado'})
+    
+    # Actualizar estado del reto
+    reto.estado = data['respuesta']
+    db.session.commit()
+    
+    # Obtener información para notificación
+    retador = Usuario.query.get(reto.jugador_retador_id)
+    retado = Usuario.query.get(reto.jugador_retado_id)
+    
+    return jsonify({
+        'success': True,
+        'retador_nombre': retador.nombre,
+        'retado_nombre': retado.nombre,
+        'respuesta': data['respuesta']
+    })
+
+# Rutas para administradores
+@app.route('/admin/ranking')
+def admin_ranking():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    usuarios = Usuario.query.all()
+    return render_template('admin_ranking.html', usuarios=usuarios)
+
+@app.route('/admin/get_jugadores')
+def admin_get_jugadores():
+    jugadores = Jugador.query.join(Usuario).order_by(Jugador.categoria, Jugador.puntos.desc()).all()
+    return jsonify([{
+        'id': j.id,
+        'nombre': j.usuario.nombre,
+        'categoria': j.categoria,
+        'puntos': j.puntos,
+        'imagen': j.imagen
+    } for j in jugadores])
+
+@app.route('/admin/get_jugador/<int:id>')
+def admin_get_jugador(id):
+    jugador = Jugador.query.get(id)
+    if not jugador:
+        return jsonify({})
+    
+    return jsonify({
+        'id': jugador.id,
+        'usuario_id': jugador.usuario_id,
+        'categoria': jugador.categoria,
+        'puntos': jugador.puntos,
+        'imagen': jugador.imagen
+    })
+
+@app.route('/admin/guardar_jugador', methods=['POST'])
+def admin_guardar_jugador():
+    try:
+        id = request.form.get('id')
+        usuario_id = request.form.get('usuario_id')
+        categoria = request.form.get('categoria')
+        puntos = int(request.form.get('puntos'))
+        imagen = request.files.get('imagen')
+        
+        if id:  # Edición
+            jugador = Jugador.query.get(id)
+            if not jugador:
+                return jsonify({'success': False, 'error': 'Jugador no encontrado'})
+            
+            jugador.usuario_id = usuario_id
+            jugador.categoria = categoria
+            jugador.puntos = puntos
+        else:  # Nuevo
+            # Verificar si ya existe un jugador para este usuario
+            existente = Jugador.query.filter_by(usuario_id=usuario_id).first()
+            if existente:
+                return jsonify({'success': False, 'error': 'Este usuario ya tiene un jugador asociado'})
+            
+            jugador = Jugador(
+                usuario_id=usuario_id,
+                categoria=categoria,
+                puntos=puntos,
+                imagen='default_player.jpg'
+            )
+            db.session.add(jugador)
+        
+        if imagen:
+            filename = f"jugador_{jugador.id}.{imagen.filename.split('.')[-1]}"
+            imagen.save(os.path.join(app.static_folder, 'img/jugadores', filename))
+            jugador.imagen = filename
+        
+        db.session.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/admin/eliminar_jugador/<int:id>', methods=['DELETE'])
+def admin_eliminar_jugador(id):
+    jugador = Jugador.query.get(id)
+    if not jugador:
+        return jsonify({'success': False})
+    
+    try:
+        # Eliminar imagen si no es la default
+        if jugador.imagen != 'default_player.jpg':
+            try:
+                os.remove(os.path.join(app.static_folder, 'img/jugadores', jugador.imagen))
+            except:
+                pass
+        
+        db.session.delete(jugador)
+        db.session.commit()
+        return jsonify({'success': True})
+    except:
+        db.session.rollback()
+        return jsonify({'success': False})
+
+@app.route('/admin/modificar_puntos', methods=['POST'])
+def admin_modificar_puntos():
+    data = request.get_json()
+    
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'message': 'No autorizado'}), 401
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return jsonify({'success': False, 'message': 'No tienes permisos de administrador'}), 403
+    
+    jugador_id = data.get('jugador_id')
+    puntos = data.get('puntos')
+    accion = data.get('accion')
+    
+    if not all([jugador_id, puntos, accion]):
+        return jsonify({'success': False, 'message': 'Datos incompletos'}), 400
+    
+    try:
+        jugador = Jugador.query.get(jugador_id)
+        if not jugador:
+            return jsonify({'success': False, 'message': 'Jugador no encontrado'}), 404
+        
+        puntos = int(puntos)
+        
+        if accion == 'sumar':
+            jugador.puntos += puntos
+        elif accion == 'restar':
+            jugador.puntos = max(0, jugador.puntos - puntos)
+        else:
+            return jsonify({'success': False, 'message': 'Acción no válida'}), 400
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'nuevos_puntos': jugador.puntos,
+            'message': f'Puntos actualizados correctamente. Nuevo total: {jugador.puntos}'
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': f'Error en el servidor: {str(e)}'}), 500
+
+@app.route('/check_notificaciones')
+def check_notificaciones():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario:
+        return jsonify({'error': 'Usuario no encontrado'}), 404
+    
+    # Buscar retos donde el usuario es el retador y han sido respondidos recientemente
+    reto = Reto.query.filter(
+        Reto.jugador_retador_id == usuario.id,
+        Reto.estado.in_(['aceptado', 'rechazado']),
+        Reto.fecha >= datetime.utcnow() - timedelta(minutes=1)
+    ).join(Usuario, Reto.jugador_retado_id == Usuario.id).first()
+    
+    if reto:
+        return jsonify({
+            'reto_respondido': True,
+            'aceptado': reto.estado == 'aceptado',
+            'retado_nombre': reto.retado.nombre
+        })
+    
+    return jsonify({'reto_respondido': False})
+
+@app.route('/enviar_notificacion', methods=['POST'])
+def enviar_notificacion():
+    data = request.get_json()
+    nueva_notificacion = Notificacion(
+        usuario_id=data['usuario_id'],
+        mensaje=data['mensaje'],
+        tipo=data.get('tipo', 'reto'),
+        datos_extra=data.get('datos_extra', {})
+    )
+    db.session.add(nueva_notificacion)
+    db.session.commit()
+    return jsonify({'success': True})
+
+@app.route('/obtener_notificaciones')
+def obtener_notificaciones():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario:
+        return jsonify({'error': 'Usuario no encontrado'}), 404
+    
+    notificaciones = Notificacion.query.filter_by(
+        usuario_id=usuario.id,
+        leida=False
+    ).order_by(Notificacion.fecha.desc()).all()
+    
+    return jsonify([{
+        'id': n.id,
+        'mensaje': n.mensaje,
+        'fecha': n.fecha.strftime('%Y-%m-%d %H:%M:%S'),
+        'tipo': n.tipo,
+        'leida': n.leida,
+        'datos_extra': n.datos_extra if n.datos_extra else {}
+    } for n in notificaciones])
+
+@app.route('/aceptar_reto', methods=['POST'])
+def aceptar_reto():
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'error': 'No autorizado'}), 401
+    
+    data = request.get_json()
+    reto_id = data['reto_id']
+    reto = Reto.query.get(reto_id)
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    
+    if not reto:
+        return jsonify({'success': False, 'error': 'Reto no encontrado'})
+    
+    if reto.jugador_retado_id != usuario_actual.id:
+        return jsonify({'success': False, 'error': 'No tienes permiso para aceptar este reto'})
+    
+    reto.estado = 'aceptado'
+    
+    # 🔥 ALTERNATIVA SIMPLE: Obtener todas y filtrar en Python
+    notificaciones_pendientes = Notificacion.query.filter(
+        Notificacion.usuario_id == usuario_actual.id,
+        Notificacion.tipo == 'reto_pendiente',
+        Notificacion.leida == False
+    ).all()
+    
+    # Filtrar en Python por reto_id
+    for notif in notificaciones_pendientes:
+        if notif.datos_extra and notif.datos_extra.get('reto_id') == reto_id:
+            notif.leida = True
+    
+    # Crear notificación para el RETADOR
+    retador = Usuario.query.get(reto.jugador_retador_id)
+    notificacion_retador = Notificacion(
+        usuario_id=retador.id,
+        mensaje=f"🎉 {usuario_actual.nombre} ha aceptado tu reto",
+        tipo='reto_aceptado',
+        datos_extra={'reto_id': reto.id}
+    )
+    db.session.add(notificacion_retador)
+    db.session.commit()
+    
+    return jsonify({'success': True})
+
+@app.route('/rechazar_reto', methods=['POST'])
+def rechazar_reto():
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'error': 'No autorizado'}), 401
+    
+    data = request.get_json()
+    reto_id = data['reto_id']
+    reto = Reto.query.get(reto_id)
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    
+    if not reto:
+        return jsonify({'success': False, 'error': 'Reto no encontrado'})
+    
+    if reto.jugador_retado_id != usuario_actual.id:
+        return jsonify({'success': False, 'error': 'No tienes permiso para rechazar este reto'})
+    
+    reto.estado = 'rechazado'
+    
+    # 🔥 ALTERNATIVA SIMPLE: Obtener todas y filtrar en Python
+    notificaciones_pendientes = Notificacion.query.filter(
+        Notificacion.usuario_id == usuario_actual.id,
+        Notificacion.tipo == 'reto_pendiente',
+        Notificacion.leida == False
+    ).all()
+    
+    # Filtrar en Python por reto_id
+    for notif in notificaciones_pendientes:
+        if notif.datos_extra and notif.datos_extra.get('reto_id') == reto_id:
+            notif.leida = True
+    
+    # Crear notificación para el RETADOR
+    retador = Usuario.query.get(reto.jugador_retador_id)
+    notificacion_retador = Notificacion(
+        usuario_id=retador.id,
+        mensaje=f"❌ {usuario_actual.nombre} ha rechazado tu reto",
+        tipo='reto_rechazado',
+        datos_extra={'reto_id': reto.id}
+    )
+    db.session.add(notificacion_retador)
+    db.session.commit()
+    
+    return jsonify({'success': True})
+
+
+@app.route('/obtener_todas_notificaciones')
+def obtener_todas_notificaciones():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario:
+        return jsonify({'error': 'Usuario no encontrado'}), 404
+    
+    # Obtener todas las notificaciones del usuario actual
+    notificaciones = Notificacion.query.filter_by(
+        usuario_id=usuario.id
+    ).order_by(Notificacion.fecha.desc()).all()
+    
+    return jsonify([{
+        'id': n.id,
+        'mensaje': n.mensaje,
+        'fecha': n.fecha.strftime('%Y-%m-%d %H:%M:%S'),
+        'tipo': n.tipo,
+        'leida': n.leida,
+        'datos_extra': n.datos_extra if n.datos_extra else {}
+    } for n in notificaciones])
+
+@app.route('/marcar_notificacion_leida/<int:notificacion_id>', methods=['POST'])
+def marcar_notificacion_leida(notificacion_id):
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'error': 'No autorizado'}), 401
+    
+    notificacion = Notificacion.query.get(notificacion_id)
+    if not notificacion:
+        return jsonify({'success': False, 'error': 'Notificación no encontrada'})
+    
+    # Verificar que la notificación pertenece al usuario actual
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if notificacion.usuario_id != usuario.id:
+        return jsonify({'success': False, 'error': 'No autorizado'})
+    
+    notificacion.leida = True
+    db.session.commit()
+    
+    return jsonify({'success': True})
+
+@app.route('/obtener_historial_retos')
+def obtener_historial_retos():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario:
+        return jsonify({'error': 'Usuario no encontrado'}), 404
+    
+    # Obtener todos los retos donde el usuario es retador o retado
+    retos = Reto.query.filter(
+        (Reto.jugador_retador_id == usuario.id) | 
+        (Reto.jugador_retado_id == usuario.id)
+    ).order_by(Reto.fecha.desc()).all()
+    
+    historial = []
+    for reto in retos:
+        retador = Usuario.query.get(reto.jugador_retador_id)
+        retado = Usuario.query.get(reto.jugador_retado_id)
+        
+        historial.append({
+            'id': reto.id,
+            'retador': retador.nombre,
+            'retado': retado.nombre,
+            'estado': reto.estado,
+            'fecha': reto.fecha.strftime('%d/%m/%Y %H:%M'),
+            'mensaje': reto.mensaje,
+            'es_retador': reto.jugador_retador_id == usuario.id
+        })
+    
+    return jsonify(historial)
+
+
+@app.route('/obtener_retos_pendientes')
+def obtener_retos_pendientes():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario:
+        return jsonify({'error': 'Usuario no encontrado'}), 404
+    
+    # Obtener solo retos PENDIENTES donde el usuario es el retado
+    retos_pendientes = Reto.query.filter(
+        Reto.jugador_retado_id == usuario.id,
+        Reto.estado == 'pendiente'
+    ).join(Usuario, Reto.jugador_retador_id == Usuario.id).all()
+    
+    return jsonify([{
+        'id': reto.id,
+        'retador': reto.retador.nombre,  # Usando la relación
+        'fecha': reto.fecha.strftime('%d/%m/%Y %H:%M')
+    } for reto in retos_pendientes])
+
+@app.route('/debug_usuarios')
+def debug_usuarios():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    usuarios = Usuario.query.all()
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    
+    debug_info = {
+        'usuario_actual': {
+            'id': usuario_actual.id,
+            'nombre': usuario_actual.nombre,
+            'rol': usuario_actual.rol
+        },
+        'todos_usuarios': [{
+            'id': u.id,
+            'nombre': u.nombre,
+            'rol': u.rol
+        } for u in usuarios]
+    }
+    
+    return jsonify(debug_info)
+
+@app.route('/limpiar_notificaciones', methods=['POST'])
+def limpiar_notificaciones():
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'error': 'No autorizado'}), 401
+    
+    usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
+    
+    # Eliminar notificaciones leídas con más de 30 días
+    fecha_limite = datetime.utcnow() - timedelta(days=30)
+    Notificacion.query.filter(
+        Notificacion.usuario_id == usuario.id,
+        Notificacion.leida == True,
+        Notificacion.fecha < fecha_limite
+    ).delete()
+    
+    db.session.commit()
+    
+    return jsonify({'success': True})
+
+if __name__ == '__main__':
+    app.run(debug=True)
+    
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=10000)

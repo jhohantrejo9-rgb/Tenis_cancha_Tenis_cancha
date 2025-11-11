@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrar Ranking</title>
+    <link rel="stylesheet" href="{{url_for('static', filename='styles_admin_ranking.css')}}">
+    <style>
+        /* Estilos específicos para acciones rápidas */
+        .acciones-rapidas div {
+            margin-bottom: 15px;
+        }
+
+        .acciones-rapidas input {
+            margin-bottom: 10px;
+        }
+
+        .jugador-encontrado {
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+
+        .btn-seleccionar {
+            background-color: #28a745;
+            margin-left: 10px;
+        }
+
+        .btn-seleccionar:hover {
+            background-color: #218838;
+        }
+
+        .btn-eliminar-rapido {
+            background-color: #dc3545;
+            margin-left: 5px;
+        }
+
+        .btn-eliminar-rapido:hover {
+            background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="nav">
+            <div class="logo">ADMIN RANKING</div>
+            <ul class="menu">
+                <li><a href="/admin">Volver</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <div class="admin-forms">
+        <form id="form-jugador" enctype="multipart/form-data">
+            <h2>Crear/Editar Jugador</h2>
+            <input type="hidden" id="jugador-id">
+            
+            <label>Usuario:</label>
+            <select id="jugador-usuario" required>
+                <option value="">Selecciona un usuario</option>
+                {% for usuario in usuarios %}
+                <option value="{{ usuario.id }}">{{ usuario.nombre }}</option>
+                {% endfor %}
+            </select>
+            
+            <label>Categoría:</label>
+            <select id="jugador-categoria" required>
+                <option value="primera">Primera</option>
+                <option value="segunda">Segunda</option>
+                <option value="tercera">Tercera</option>
+                <option value="cuarta">Cuarta</option>
+            </select>
+            
+            <label>Puntos:</label>
+            <input type="number" id="jugador-puntos" required>
+            
+            <label>Imagen:</label>
+            <input type="file" id="jugador-imagen" accept="image/*">
+            <img id="preview-imagen" src="" style="max-width: 100px; display: none;">
+            
+            <button type="button" onclick="guardarJugador()">Guardar</button>
+            <button type="button" onclick="limpiarFormulario()">Nuevo</button>
+        </form>
+
+        <div class="acciones-rapidas">
+            <h2>Acciones Rápidas</h2>
+            
+            <!-- Búsqueda de jugadores -->
+            <div>
+                <input type="text" id="buscar-jugador" placeholder="Buscar jugador...">
+                <button onclick="buscarJugador()">Buscar</button>
+                <div id="resultado-busqueda" style="margin-top: 10px;"></div>
+            </div>
+            
+            <!-- Modificación rápida de puntos -->
+            <div>
+                <h3>Modificar Puntos Rápidamente</h3>
+                <input type="text" id="jugador-nombre-rapido" placeholder="Nombre del jugador">
+                <input type="number" id="puntos-cantidad" placeholder="Puntos" value="10" min="1">
+                <button onclick="modificarPuntosRapido('sumar')">Sumar</button>
+                <button onclick="modificarPuntosRapido('restar')">Restar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="jugadores-list">
+        <!-- Lista de jugadores -->
+    </div>
+
+    <script>
+        // Variables globales
+        let jugadoresData = [];
+        
+        // Cargar jugadores al inicio
+        function cargarJugadores() {
+            fetch('/admin/get_jugadores')
+                .then(response => response.json())
+                .then(data => {
+                    jugadoresData = data;
+                    const container = document.getElementById('jugadores-list');
+                    container.innerHTML = '<h2>Jugadores Registrados</h2>';
+                    
+                    if (data.length === 0) {
+                        container.innerHTML += '<p>No hay jugadores registrados</p>';
+                        return;
+                    }
+                    
+                    data.forEach(jugador => {
+                        const div = document.createElement('div');
+                        div.className = 'jugador-item';
+                        div.innerHTML = `
+                            <img src="{{ url_for('static', filename='img/jugadores/') }}${jugador.imagen || 'default_player.jpg'}" width="50">
+                            <div class="jugador-info">
+                                <span><strong>${jugador.nombre}</strong></span>
+                                <span>Categoría: ${jugador.categoria}</span>
+                                <span>Puntos: <span class="puntos-${jugador.id}">${jugador.puntos}</span></span>
+                            </div>
+                            <div class="jugador-acciones">
+                                <button onclick="editarJugador(${jugador.id})">Editar</button>
+                                <button onclick="eliminarJugador(${jugador.id})">Eliminar</button>
+                                <div class="modificar-puntos">
+                                    <input type="number" id="puntos-${jugador.id}" min="1" value="10">
+                                    <button onclick="modificarPuntos(${jugador.id}, 'sumar')">+</button>
+                                    <button onclick="modificarPuntos(${jugador.id}, 'restar')">-</button>
+                                </div>
+                            </div>
+                        `;
+                        container.appendChild(div);
+                    });
+                });
+        }
+
+        // Función para modificar puntos
+        function modificarPuntos(jugadorId, accion) {
+            const puntosInput = document.getElementById(`puntos-${jugadorId}`);
+            const puntos = puntosInput.value;
+            
+            if (!puntos || isNaN(puntos) || parseInt(puntos) <= 0) {
+                alert('Ingrese una cantidad válida de puntos');
+                return;
+            }
+            
+            fetch('/admin/modificar_puntos', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    jugador_id: jugadorId,
+                    puntos: parseInt(puntos),
+                    accion: accion
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Actualizar visualización de puntos
+                    const puntosElement = document.querySelector(`.puntos-${jugadorId}`);
+                    if (puntosElement) {
+                        puntosElement.textContent = data.nuevos_puntos;
+                    }
+                    alert(data.message);
+                } else {
+                    alert(data.message || 'Error al modificar puntos');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error al conectar con el servidor');
+            });
+        }
+
+        // Función para buscar jugadores
+        function buscarJugador() {
+            const termino = document.getElementById('buscar-jugador').value.trim().toLowerCase();
+            const resultado = document.getElementById('resultado-busqueda');
+            
+            if (!termino) {
+                resultado.innerHTML = '<p>Ingresa un nombre para buscar</p>';
+                return;
+            }
+            
+            const jugadoresEncontrados = jugadoresData.filter(jugador => 
+                jugador.nombre.toLowerCase().includes(termino)
+            );
+            
+            if (jugadoresEncontrados.length === 0) {
+                resultado.innerHTML = '<p>No se encontraron jugadores</p>';
+                return;
+            }
+            
+            let html = '<h4>Resultados de la búsqueda:</h4>';
+            jugadoresEncontrados.forEach(jugador => {
+                html += `
+                    <div class="jugador-encontrado">
+                        <strong>${jugador.nombre}</strong> - ${jugador.categoria} - Puntos: ${jugador.puntos}
+                        <button class="btn-seleccionar" onclick="seleccionarJugadorRapido('${jugador.nombre}')">Seleccionar</button>
+                        <button class="btn-eliminar-rapido" onclick="eliminarJugador(${jugador.id})">Eliminar</button>
+                    </div>
+                `;
+            });
+            
+            resultado.innerHTML = html;
+        }
+
+        // Función para seleccionar jugador desde la búsqueda
+        function seleccionarJugadorRapido(nombre) {
+            document.getElementById('jugador-nombre-rapido').value = nombre;
+            document.getElementById('resultado-busqueda').innerHTML = '';
+        }
+
+        // Función para modificación rápida de puntos
+        // Función para modificación rápida de puntos - VERSIÓN SIMPLE
+    function modificarPuntosRapido(accion) {
+        const nombreJugador = document.getElementById('jugador-nombre-rapido').value.trim();
+        const puntosInput = document.getElementById('puntos-cantidad');
+        const puntos = parseInt(puntosInput.value);
+        
+        if (!nombreJugador) {
+            alert('Ingresa el nombre del jugador');
+            return;
+        }
+        
+        if (!puntos || isNaN(puntos) || puntos <= 0) {
+            alert('Ingresa una cantidad válida de puntos');
+            return;
+        }
+        
+        // Buscar el jugador por nombre
+        const jugador = jugadoresData.find(j => 
+            j.nombre.toLowerCase() === nombreJugador.toLowerCase()
+        );
+        
+        if (!jugador) {
+            alert('Jugador no encontrado. Usa la búsqueda para encontrar jugadores.');
+            return;
+        }
+        
+        // Hacer la petición directamente
+        fetch('/admin/modificar_puntos', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                jugador_id: jugador.id,
+                puntos: puntos,
+                accion: accion
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Actualizar visualización de puntos
+                const puntosElement = document.querySelector(`.puntos-${jugador.id}`);
+                if (puntosElement) {
+                    puntosElement.textContent = data.nuevos_puntos;
+                }
+                
+                // Actualizar los datos locales
+                const jugadorIndex = jugadoresData.findIndex(j => j.id === jugador.id);
+                if (jugadorIndex !== -1) {
+                    jugadoresData[jugadorIndex].puntos = data.nuevos_puntos;
+                }
+                
+                alert(data.message);
+                
+                // Limpiar el campo de nombre después de la operación exitosa
+                document.getElementById('jugador-nombre-rapido').value = '';
+            } else {
+                alert(data.message || 'Error al modificar puntos');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al conectar con el servidor');
+        });
+    }
+
+    // La función modificarPuntos original se mantiene igual
+    function modificarPuntos(jugadorId, accion) {
+        const puntosInput = document.getElementById(`puntos-${jugadorId}`);
+        const puntos = parseInt(puntosInput.value);
+        
+        if (!puntos || isNaN(puntos) || puntos <= 0) {
+            alert('Ingrese una cantidad válida de puntos');
+            return;
+        }
+        
+        fetch('/admin/modificar_puntos', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                jugador_id: jugadorId,
+                puntos: parseInt(puntos),
+                accion: accion
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Actualizar visualización de puntos
+                const puntosElement = document.querySelector(`.puntos-${jugadorId}`);
+                if (puntosElement) {
+                    puntosElement.textContent = data.nuevos_puntos;
+                }
+                alert(data.message);
+            } else {
+                alert(data.message || 'Error al modificar puntos');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al conectar con el servidor');
+        });
+    }
+
+        // Funciones restantes (editar, eliminar, etc.)
+        function editarJugador(id) {
+            const jugador = jugadoresData.find(j => j.id === id);
+            if (jugador) {
+                document.getElementById('jugador-id').value = jugador.id;
+                document.getElementById('jugador-usuario').value = jugador.usuario_id;
+                document.getElementById('jugador-categoria').value = jugador.categoria;
+                document.getElementById('jugador-puntos').value = jugador.puntos;
+                
+                const preview = document.getElementById('preview-imagen');
+                if (jugador.imagen) {
+                    preview.src = "{{ url_for('static', filename='img/jugadores/') }}" + jugador.imagen;
+                    preview.style.display = 'block';
+                }
+                
+                // Scroll al formulario
+                document.getElementById('form-jugador').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function eliminarJugador(id) {
+            if (confirm('¿Estás seguro de eliminar este jugador?')) {
+                fetch(`/admin/eliminar_jugador/${id}`, {
+                    method: 'DELETE'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Jugador eliminado');
+                        cargarJugadores();
+                    } else {
+                        alert('Error al eliminar jugador');
+                    }
+                });
+            }
+        }
+
+        function guardarJugador() {
+            const formData = new FormData();
+            const id = document.getElementById('jugador-id').value;
+            const usuarioId = document.getElementById('jugador-usuario').value;
+            const categoria = document.getElementById('jugador-categoria').value;
+            const puntos = document.getElementById('jugador-puntos').value;
+            const imagen = document.getElementById('jugador-imagen').files[0];
+            
+            if (!usuarioId || !categoria || !puntos) {
+                alert('Complete todos los campos obligatorios');
+                return;
+            }
+            
+            formData.append('id', id);
+            formData.append('usuario_id', usuarioId);
+            formData.append('categoria', categoria);
+            formData.append('puntos', puntos);
+            if (imagen) formData.append('imagen', imagen);
+            
+            fetch('/admin/guardar_jugador', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Jugador guardado');
+                    cargarJugadores();
+                    limpiarFormulario();
+                } else {
+                    alert(data.error || 'Error al guardar');
+                }
+            });
+        }
+
+        function limpiarFormulario() {
+            document.getElementById('form-jugador').reset();
+            document.getElementById('jugador-id').value = '';
+            document.getElementById('preview-imagen').style.display = 'none';
+        }
+
+        // Vista previa de imagen
+        document.getElementById('jugador-imagen').addEventListener('change', function(e) {
+            const preview = document.getElementById('preview-imagen');
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                }
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+
+        // Cargar datos al iniciar
+        document.addEventListener('DOMContentLoaded', cargarJugadores);
+    </script>
+</body>
+</html>

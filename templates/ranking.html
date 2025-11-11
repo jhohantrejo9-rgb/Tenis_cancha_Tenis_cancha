@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ranking de Jugadores</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles_ranking.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Estilos adicionales para el sistema mejorado de retos */
+        .retos-container {
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+        
+        .reto-item {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .reto-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .reto-icon {
+            margin-right: 10px;
+            font-size: 18px;
+        }
+        
+        .reto-fecha {
+            color: #6c757d;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+        
+        .botones-accion {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-aceptar {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .btn-aceptar:hover {
+            background-color: #218838;
+        }
+        
+        .btn-rechazar {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .btn-rechazar:hover {
+            background-color: #c82333;
+        }
+        
+        .historial-item {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .estado {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .estado-aceptado {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .estado-rechazado {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .empty-message {
+            text-align: center;
+            color: #6c757d;
+            font-style: italic;
+            padding: 20px;
+        }
+        
+        .tu-tarjeta {
+            color: #8b6914;
+            font-weight: bold;
+        }
+
+        .player-card.tu-tarjeta {
+            font-family: serif, sans-serif;
+            background: linear-gradient(135deg, #ffd700 0%, #fff8b0 50%, #ffd700 100%);
+            border: 3px solid #daa520;
+            box-shadow: 0 4px 15px rgba(218, 165, 32, 0.4);
+            transform: scale(1.02);
+            position: relative;
+            color: #8b6914;
+            font-weight: bold;
+            clip-path: polygon(
+                10% 0%,
+                90% 0%,
+                100% 10%,
+                100% 90%,
+                90% 100%,
+                10% 100%,
+                0% 90%,
+                0% 10%
+            );
+        }
+
+        .player-card.tu-tarjeta::before {
+            font-family: serif, sans-serif;
+            content: "👑 TÚ";
+            position: absolute;
+            top: 6px;
+            right: 15px;
+            background: linear-gradient(135deg, #c0c0c0 0%, #e8e8e8 50%, #c0c0c0 100%);
+            color: #333;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: bold;
+            border: 1px solid #a0a0a0;
+            z-index: 1;
+        }
+
+        .player-card.tu-tarjeta h3 {
+            color: #8b4513;
+        }
+
+        .player-card.tu-tarjeta p {
+            color: #654321;
+        }
+
+        .historial-item.aceptado {
+            background-color: #e8fbe8;
+            border: 1px solid #8fd48f;
+        }
+
+        .historial-item.rechazado {
+            background-color: #fde8e8;
+            border: 1px solid #e79b9b;
+        }
+
+        .historial-item.pendiente {
+            background-color: #f7f7f7;
+            border: 1px solid #ccc;
+        }
+
+        .historial-item {
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+            transition: background-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .historial-item:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        
+        /* Estilos para el buscador */
+        .buscador-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+            margin-right: 20px;
+        }
+        
+        .buscador-input {
+            padding: 8px 15px;
+            border-radius: 20px;
+            border: 1px solid #ccc;
+            width: 250px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        
+        .buscador-input:focus {
+            border-color: #3498db;
+            box-shadow: 0 0 5px rgba(52, 152, 219, 0.5);
+            width: 300px;
+        }
+        
+        .buscador-btn {
+            background: none;
+            border: none;
+            position: absolute;
+            right: 10px;
+            cursor: pointer;
+            color: #666;
+        }
+        
+        .resultados-busqueda {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border-radius: 5px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .resultado-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            transition: background-color 0.2s;
+        }
+        
+        .resultado-item:hover {
+            background-color: black;
+        }
+        
+        .resultado-item:last-child {
+            border-bottom: none;
+        }
+        
+        .resultado-imagen {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            margin-right: 10px;
+            object-fit: cover;
+        }
+        
+        .resultado-info {
+            flex-grow: 1;
+        }
+        
+        .resultado-nombre {
+            font-weight: bold;
+            margin-bottom: 2px;
+        }
+        
+        .resultado-categoria {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .sin-resultados {
+            padding: 15px;
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body data-user-id="{{ current_user.id if current_user.is_authenticated else '' }}">
+    <header>
+        <nav class="nav">
+            <div class="logo">RANKING</div>
+            <div class="buscador-container">
+                <input type="text" class="buscador-input" placeholder="Buscar jugador..." id="buscador-input">
+                <button class="buscador-btn">
+                    <i class="fas fa-search"></i>
+                </button>
+                <div class="resultados-busqueda" id="resultados-busqueda"></div>
+            </div>
+            <ul class="menu">
+                <li><a href="/bienvenida">Volver</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <!-- Botón de notificaciones -->
+    <button id="notificaciones-btn" class="notificaciones-btn">
+        <i class="fa fa-bell"></i>
+        <span id="notificaciones-contador">0</span>
+    </button>
+
+    <!-- Modal de notificaciones -->
+    <div id="notificaciones-modal" class="notificaciones-modal">
+        <div class="notificaciones-contenido">
+            <span class="cerrar-notificaciones">&times;</span>
+            <div class="notificaciones-tabs">
+                <button class="tab-button active" onclick="cambiarTab('pendientes')">Retos Pendientes</button>
+                <button class="tab-button" onclick="cambiarTab('historial')">Historial de Retos</button>
+                <button class="tab-button" onclick="cambiarTab('todas')">Todas las Notificaciones</button>
+            </div>
+            
+            <div id="tab-pendientes" class="tab-content active">
+                <h3>Retos Pendientes</h3>
+                <div id="lista-retos-pendientes"></div>
+            </div>
+            
+            <div id="tab-historial" class="tab-content">
+                <h3>Historial de Retos</h3>
+                <div id="lista-historial-retos"></div>
+            </div>
+            
+            <div id="tab-todas" class="tab-content">
+                <h3>Todas las Notificaciones</h3>
+                <div id="lista-todas-notificaciones"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="categorias">
+        <button onclick="filtrarCategoria('primera')">Primera Categoría</button>
+        <button onclick="filtrarCategoria('segunda')">Segunda Categoría</button>
+        <button onclick="filtrarCategoria('tercera')">Tercera Categoría</button>
+        <button onclick="filtrarCategoria('cuarta')">Cuarta Categoría</button>
+    </div>
+
+    <div id="jugadores-container"></div>
+
+    <script>
+        let notificacionesGlobales = [];
+        let historialRetos = [];
+        let todosLosJugadores = []; // Para almacenar todos los jugadores para la búsqueda
+        
+        // --- Referencias al DOM ---
+        const modal = document.getElementById('notificaciones-modal');
+        const btn = document.getElementById('notificaciones-btn');
+        const span = document.querySelector('.cerrar-notificaciones');
+        const buscadorInput = document.getElementById('buscador-input');
+        const resultadosBusqueda = document.getElementById('resultados-busqueda');
+
+        // --- Cargar todos los jugadores para búsqueda ---
+        function cargarTodosLosJugadores() {
+            // Cargar jugadores de todas las categorías
+            const categorias = ['primera', 'segunda', 'tercera', 'cuarta'];
+            let promesas = [];
+            
+            categorias.forEach(categoria => {
+                promesas.push(
+                    fetch(`/get_jugadores?categoria=${categoria}`)
+                        .then(response => response.json())
+                );
+            });
+            
+            Promise.all(promesas)
+                .then(resultados => {
+                    todosLosJugadores = [];
+                    resultados.forEach(jugadores => {
+                        todosLosJugadores = todosLosJugadores.concat(jugadores);
+                    });
+                    console.log(`Cargados ${todosLosJugadores.length} jugadores para búsqueda`);
+                })
+                .catch(error => {
+                    console.error('Error cargando jugadores para búsqueda:', error);
+                });
+        }
+
+        // --- Buscar jugadores ---
+        function buscarJugadores(termino) {
+            if (!termino || termino.length < 2) {
+                resultadosBusqueda.style.display = 'none';
+                return;
+            }
+            
+            const terminoLower = termino.toLowerCase();
+            const resultados = todosLosJugadores.filter(jugador => 
+                jugador.nombre.toLowerCase().includes(terminoLower)
+            );
+            
+            mostrarResultadosBusqueda(resultados);
+        }
+
+        // --- Mostrar resultados de búsqueda ---
+        function mostrarResultadosBusqueda(resultados) {
+            resultadosBusqueda.innerHTML = '';
+            
+            if (resultados.length === 0) {
+                resultadosBusqueda.innerHTML = '<div class="sin-resultados">No se encontraron jugadores</div>';
+            } else {
+                resultados.forEach(jugador => {
+                    const div = document.createElement('div');
+                    div.className = 'resultado-item';
+                    div.onclick = () => seleccionarJugador(jugador);
+                    
+                    const imagenSrc = jugador.imagen ? 
+                        `/static/img/jugadores/${jugador.imagen}` : 
+                        '/static/img/jugadores/default_player.jpg';
+                    
+                    div.innerHTML = `
+                        <img src="${imagenSrc}" alt="${jugador.nombre}" class="resultado-imagen" onerror="this.src='/static/img/jugadores/default_player.jpg'">
+                        <div class="resultado-info">
+                            <div class="resultado-nombre">${jugador.nombre} ${jugador.es_mismo_usuario ? '(Tú)' : ''}</div>
+                            <div class="resultado-categoria">${jugador.categoria} • ${jugador.puntos} puntos</div>
+                        </div>
+                    `;
+                    resultadosBusqueda.appendChild(div);
+                });
+            }
+            
+            resultadosBusqueda.style.display = 'block';
+        }
+
+        // --- Seleccionar jugador desde búsqueda ---
+        function seleccionarJugador(jugador) {
+            // Limpiar búsqueda
+            buscadorInput.value = '';
+            resultadosBusqueda.style.display = 'none';
+            
+            // Mostrar solo el jugador seleccionado
+            const container = document.getElementById('jugadores-container');
+            container.innerHTML = '';
+            
+            const card = document.createElement('div');
+            card.className = 'player-card';
+            if (jugador.es_mismo_usuario) {
+                card.classList.add('tu-tarjeta');
+            }
+
+            const botonReto = jugador.es_mismo_usuario
+                ? `<button disabled style="background: linear-gradient(135deg, #e0e0e0, #b0b0b0, #f5f5f5); cursor:not-allowed;">Tú mismo ⭐</button>`
+                : `<button onclick="enviarRetoDirecto(${jugador.id}, '${jugador.nombre}')">Retar Jugador</button>`;
+
+            const imagenSrc = jugador.imagen ? 
+                `/static/img/jugadores/${jugador.imagen}` : 
+                '/static/img/jugadores/default_player.jpg';
+
+            card.innerHTML = `
+                <img src="${imagenSrc}" alt="${jugador.nombre}" onerror="this.src='/static/img/jugadores/default_player.jpg'">
+                <h3>${jugador.nombre} ${jugador.es_mismo_usuario ? '<span class="tu-tarjeta">(Tú)</span>' : ''}</h3>
+                <p>Categoría: ${jugador.categoria}</p>
+                <p>✪ Puntos: ${jugador.puntos}</p>
+                <p>Posición: ${obtenerPosicion(jugador)}</p>
+                ${botonReto}
+            `;
+            container.appendChild(card);
+            
+            // Mostrar mensaje informativo
+            const mensaje = document.createElement('div');
+            mensaje.style.textAlign = 'center';
+            mensaje.style.marginTop = '10px';
+            mensaje.style.color = '#666';
+            mensaje.innerHTML = `<p>Mostrando resultados de búsqueda. <a href="javascript:filtrarCategoria('${jugador.categoria}')">Ver todos en ${jugador.categoria}</a></p>`;
+            container.appendChild(mensaje);
+        }
+
+        // --- Obtener posición del jugador en su categoría ---
+        function obtenerPosicion(jugador) {
+            const jugadoresCategoria = todosLosJugadores.filter(j => 
+                j.categoria === jugador.categoria
+            ).sort((a, b) => b.puntos - a.puntos);
+            
+            const posicion = jugadoresCategoria.findIndex(j => j.id === jugador.id) + 1;
+            return posicion;
+        }
+
+        // --- Cargar jugadores por categoría ---
+        function filtrarCategoria(categoria) {
+            fetch(`/get_jugadores?categoria=${categoria}`)
+                .then(response => response.json())
+                .then(data => {
+                    const container = document.getElementById('jugadores-container');
+                    container.innerHTML = '';
+
+                    if (data.length === 0) {
+                        container.innerHTML = '<p>No hay jugadores en esta categoría</p>';
+                        return;
+                    }
+
+                    data.forEach((jugador, index) => {
+                        const card = document.createElement('div');
+                        card.className = 'player-card';
+                        if (jugador.es_mismo_usuario) {
+                            card.classList.add('tu-tarjeta');
+                        }
+
+                        const botonReto = jugador.es_mismo_usuario
+                            ? `<button disabled style="background: linear-gradient(135deg, #e0e0e0, #b0b0b0, #f5f5f5); cursor:not-allowed;">Tú mismo ⭐</button>`
+                            : `<button onclick="enviarRetoDirecto(${jugador.id}, '${jugador.nombre}')">Retar Jugador</button>`;
+
+                        const imagenSrc = jugador.imagen ? 
+                            `/static/img/jugadores/${jugador.imagen}` : 
+                            '/static/img/jugadores/default_player.jpg';
+
+                        card.innerHTML = `
+                            <img src="${imagenSrc}" alt="${jugador.nombre}" onerror="this.src='/static/img/jugadores/default_player.jpg'">
+                            <h3>${jugador.nombre} ${jugador.es_mismo_usuario ? '<span class="tu-tarjeta">(Tú)</span>' : ''}</h3>
+                            <p>Categoría: ${jugador.categoria}</p>
+                            <p>✪ Puntos: ${jugador.puntos}</p>
+                            <p>Posición: ${index + 1}</p>
+                            ${botonReto}
+                        `;
+                        container.appendChild(card);
+                    });
+                })
+                .catch(error => {
+                    console.error('Error cargando jugadores:', error);
+                    document.getElementById('jugadores-container').innerHTML = '<p>Error al cargar los jugadores</p>';
+                });
+        }
+
+        // --- Enviar reto directo ---
+        function enviarRetoDirecto(jugadorId, jugadorNombre) {
+            if (confirm(`¿Estás seguro que quieres retar a ${jugadorNombre}?`)) {
+                const mensaje = prompt("Opcional: Añade un mensaje para tu reto", "");
+                
+                fetch('/enviar_reto_usuario', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        retado_id: jugadorId,
+                        mensaje: mensaje || ''
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message);
+                        cargarNotificaciones();
+                    } else {
+                        alert('Error: ' + (data.error || 'Error al enviar el reto.'));
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error de conexión al enviar el reto');
+                });
+            }
+        }
+
+        // --- Cargar notificaciones ---
+        function cargarNotificaciones() {
+            fetch('/obtener_todas_notificaciones')
+                .then(response => response.json())
+                .then(data => {
+                    notificacionesGlobales = data;
+                    actualizarContadorNotificaciones();
+                    actualizarVistaNotificaciones();
+                })
+                .catch(err => console.error('Error cargando notificaciones:', err));
+            
+            fetch('/obtener_historial_retos')
+                .then(response => response.json())
+                .then(data => {
+                    historialRetos = data;
+                    actualizarVistaHistorial();
+                })
+                .catch(err => console.error('Error cargando historial:', err));
+        }
+
+        // --- Botón abrir/cerrar modal ---
+        btn.onclick = function(event) {
+            event.stopPropagation();
+            modal.style.display = modal.style.display === 'flex' ? 'none' : 'flex';
+            if (modal.style.display === 'flex') cargarNotificaciones();
+        };
+
+        // --- Cerrar modal con la X ---
+        span.onclick = function() {
+            modal.style.display = 'none';
+        };
+
+        // --- Cerrar clic fuera ---
+        window.onclick = function(event) {
+            if (!modal.contains(event.target) && event.target !== btn) {
+                modal.style.display = 'none';
+            }
+            
+            // Cerrar resultados de búsqueda al hacer clic fuera
+            if (!resultadosBusqueda.contains(event.target) && event.target !== buscadorInput) {
+                resultadosBusqueda.style.display = 'none';
+            }
+        };
+
+        // --- Actualizar contador ---
+        function actualizarContadorNotificaciones() {
+            const contador = document.getElementById('notificaciones-contador');
+            const noLeidas = notificacionesGlobales.filter(n => !n.leida);
+            contador.textContent = noLeidas.length;
+            contador.style.display = noLeidas.length ? 'block' : 'none';
+        }
+
+        // --- Actualizar vistas (pendientes, todas, historial) ---
+        function actualizarVistaNotificaciones() {
+            const retosPendientes = notificacionesGlobales.filter(n => 
+                n.tipo === 'reto_pendiente' && !n.leida
+            );
+            
+            const listaPendientes = document.getElementById('lista-retos-pendientes');
+            listaPendientes.innerHTML = '';
+            
+            if (retosPendientes.length === 0) {
+                listaPendientes.innerHTML = '<p>No tienes retos pendientes</p>';
+            } else {
+                retosPendientes.forEach(n => {
+                    const div = document.createElement('div');
+                    div.className = 'notificacion-item no-leida';
+                    div.innerHTML = `
+                        <p>${n.mensaje}</p>
+                        <small>${new Date(n.fecha).toLocaleString()}</small>
+                        <div class="notificacion-botones">
+                            <button onclick="responderReto(${n.datos_extra.reto_id}, 'aceptado')">Aceptar</button>
+                            <button onclick="responderReto(${n.datos_extra.reto_id}, 'rechazado')">Rechazar</button>
+                        </div>
+                    `;
+                    listaPendientes.appendChild(div);
+                });
+            }
+
+            const listaTodas = document.getElementById('lista-todas-notificaciones');
+            listaTodas.innerHTML = '';
+            
+            if (notificacionesGlobales.length === 0) {
+                listaTodas.innerHTML = '<p>No hay notificaciones</p>';
+                return;
+            }
+            
+            notificacionesGlobales.forEach(n => {
+                const div = document.createElement('div');
+                div.className = `notificacion-item ${n.leida ? 'leida' : 'no-leida'}`;
+                
+                let botones = '';
+                if (n.tipo === 'reto_pendiente' && !n.leida) {
+                    botones = `
+                        <div class="notificacion-botones">
+                            <button onclick="responderReto(${n.datos_extra.reto_id}, 'aceptado')">Aceptar</button>
+                            <button onclick="responderReto(${n.datos_extra.reto_id}, 'rechazado')">Rechazar</button>
+                        </div>
+                    `;
+                }
+                
+                div.innerHTML = `
+                    <p><strong>${n.tipo}:</strong> ${n.mensaje}</p>
+                    <small>${new Date(n.fecha).toLocaleString()}</small>
+                    ${botones}
+                `;
+                listaTodas.appendChild(div);
+            });
+        }
+
+        function actualizarVistaHistorial() {
+            const lista = document.getElementById('lista-historial-retos');
+            lista.innerHTML = '';
+            
+            if (historialRetos.length === 0) {
+                lista.innerHTML = '<p>No hay historial de retos</p>';
+                return;
+            }
+            
+            historialRetos.forEach(reto => {
+                const div = document.createElement('div');
+                div.className = 'historial-item';
+                
+                // 👇 Añadimos clase según estado
+                if (reto.estado === 'aceptado') {
+                    div.classList.add('aceptado');
+                } else if (reto.estado === 'rechazado') {
+                    div.classList.add('rechazado');
+                } else {
+                    div.classList.add('pendiente');
+                }
+                
+                const estadoIcono = reto.estado === 'aceptado' ? '✅' : 
+                                 reto.estado === 'rechazado' ? '❌' : '⏳';
+                const rol = reto.es_retador ? 'Retador' : 'Retado';
+                
+                div.innerHTML = `
+                    <div class="historial-info">
+                        <p><strong>${rol}</strong> — ${reto.retador} vs ${reto.retado}</p>
+                        <p><strong>Estado:</strong> ${estadoIcono} ${reto.estado}</p>
+                        <p><strong>Fecha:</strong> ${reto.fecha}</p>
+                        ${reto.mensaje ? `<p><strong>Mensaje:</strong> ${reto.mensaje}</p>` : ''}
+                    </div>
+                `;
+                lista.appendChild(div);
+            });
+        }
+
+        //para cargar datos específicos
+        function cambiarTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(t => {
+                t.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-button').forEach(b => {
+                b.classList.remove('active');
+            });
+            
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            event.target.classList.add('active');
+            
+            // 🔥 CARGAR DATOS ESPECÍFICOS AL CAMBIAR DE PESTAÑA
+            if (tabName === 'pendientes') {
+                cargarRetosPendientes();
+            } else if (tabName === 'historial') {
+                // El historial ya se carga con cargarNotificaciones()
+            }
+        }
+
+        // 🔥 NUEVA FUNCIÓN: Cargar específicamente retos pendientes
+        function cargarRetosPendientes() {
+            fetch('/obtener_retos_pendientes')
+                .then(response => response.json())
+                .then(retosPendientes => {
+                    const listaPendientes = document.getElementById('lista-retos-pendientes');
+                    listaPendientes.innerHTML = '';
+                    
+                    if (retosPendientes.error) {
+                        listaPendientes.innerHTML = '<p>Error al cargar retos pendientes</p>';
+                        return;
+                    }
+                    
+                    if (retosPendientes.length === 0) {
+                        listaPendientes.innerHTML = '<p class="empty-message">No tienes retos pendientes</p>';
+                    } else {
+                        retosPendientes.forEach(reto => {
+                            const div = document.createElement('div');
+                            div.className = 'reto-item';
+                            div.innerHTML = `
+                                <div class="reto-header">
+                                    <span class="reto-icon">🎾</span>
+                                    <strong>${reto.retador}</strong> te ha retado a un partido
+                                </div>
+                                <div class="reto-fecha">${reto.fecha}</div>
+                                <div class="botones-accion">
+                                    <button class="btn-aceptar" onclick="responderReto(${reto.id}, 'aceptado')">Aceptar</button>
+                                    <button class="btn-rechazar" onclick="responderReto(${reto.id}, 'rechazado')">Rechazar</button>
+                                </div>
+                            `;
+                            listaPendientes.appendChild(div);
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('Error cargando retos pendientes:', error);
+                    document.getElementById('lista-retos-pendientes').innerHTML = '<p>Error al cargar retos pendientes</p>';
+                });
+        }
+
+
+        function responderReto(id, res) {
+            fetch(`/${res === 'aceptado' ? 'aceptar_reto' : 'rechazar_reto'}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({reto_id: id})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`Has ${res === 'aceptado' ? 'aceptado' : 'rechazado'} el reto correctamente`);
+                    
+                    // 🔥 ACTUALIZAR TODAS LAS VISTAS
+                    cargarNotificaciones();      // Actualizar notificaciones globales
+                    cargarRetosPendientes();     // Actualizar específicamente retos pendientes
+                    
+                    // Cambiar a la pestaña de historial para ver el resultado
+                    cambiarTab('historial');
+                } else {
+                    alert('Error: ' + (data.error || 'Error al procesar la respuesta'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error de conexión');
+            });
+        }
+        
+
+        // --- Inicialización ---
+        document.addEventListener('DOMContentLoaded', function() {
+            filtrarCategoria('primera');
+            cargarTodosLosJugadores(); // Cargar todos los jugadores para búsqueda
+            cargarNotificaciones();
+            setInterval(cargarNotificaciones, 30000);
+            
+            // Event listeners para el buscador
+            buscadorInput.addEventListener('input', function() {
+                buscarJugadores(this.value);
+            });
+            
+            buscadorInput.addEventListener('focus', function() {
+                if (this.value.length >= 2) {
+                    buscarJugadores(this.value);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

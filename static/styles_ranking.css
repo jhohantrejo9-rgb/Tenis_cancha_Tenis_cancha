@@ -1,0 +1,302 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #f5f5f5;
+}
+
+header {
+    background-color: #2c3e50;
+    color: white;
+    padding: 10px 0;
+}
+
+.nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 20px;
+}
+
+.logo {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.menu {
+    list-style: none;
+    display: flex;
+    margin: 0;
+    padding: 0;
+}
+
+.menu li {
+    margin-left: 20px;
+}
+
+.menu a {
+    color: white;
+    text-decoration: none;
+}
+
+.categorias {
+    display: flex;
+    justify-content: center;
+    margin: 20px 0;
+    gap: 10px;
+}
+
+.categorias button {
+    padding: 10px 20px;
+    background-color: #3498db;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.categorias button:hover {
+    background-color: #2980b9;
+}
+
+#jugadores-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+    padding: 20px;
+}
+
+.player-card {
+    background-color: white;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    padding: 20px;
+    width: 200px;
+    text-align: center;
+}
+
+.player-card img {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-bottom: 10px;
+}
+
+.player-card button {
+    margin-top: 10px;
+    padding: 8px 15px;
+    background-color: red;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.player-card button:hover {
+    background-color: red;
+}
+
+.vs-players {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 50px;
+    margin-top: 30px;
+}
+
+.vs {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.notificaciones-btn {
+    position: fixed;
+    top: 80px;  /* Cambiado de 20px a 80px para que esté debajo del menú */
+    right: 20px;
+    background: #007BFF;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    font-size: 20px;
+    cursor: pointer;
+    z-index: 1000;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    transition: all 0.3s ease;
+}
+
+.notificaciones-btn:hover {
+    background: #0056b3;
+    transform: scale(1.1);
+}
+
+.notificaciones-contador {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: red;
+    border-radius: 50%;
+    padding: 2px 6px;
+    font-size: 12px;
+    color: white;
+    display: none; /* Oculto por defecto */
+}
+
+.notificacion-item {
+    padding: 10px;
+    margin: 5px 0;
+    border-radius: 5px;
+}
+
+.notificacion-item.no-leida {
+    background-color: #f0f8ff;
+    border-left: 4px solid #007bff;
+}
+
+.notificacion-item.leida {
+    background-color: #f9f9f9;
+    color: #666;
+}
+
+.notificacion-botones {
+    margin-top: 8px;
+    display: flex;
+    gap: 5px;
+}
+
+.notificacion-botones button {
+    padding: 5px 10px;
+    font-size: 12px;
+    flex-grow: 1;
+}
+
+.notificacion-botones button:first-child {
+    background-color: #28a745;
+}
+
+.notificacion-botones button:last-child {
+    background-color: #dc3545;
+}
+
+
+/* ... (mantén todo el CSS anterior) ... */
+
+/* Nuevos estilos para el sistema de notificaciones mejorado */
+.notificaciones-tabs {
+    display: flex;
+    margin-bottom: 15px;
+    border-bottom: 1px solid #ddd;
+}
+
+.tab-button {
+    flex: 1;
+    padding: 10px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+}
+
+.tab-button.active {
+    border-bottom: 3px solid #007BFF;
+    font-weight: bold;
+    color: #007BFF;
+}
+
+.tab-content {
+    display: none;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+.historial-item {
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    padding: 10px;
+    margin: 5px 0;
+    background: white;
+}
+
+.historial-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.estado-icono {
+    font-size: 18px;
+}
+
+.historial-rol {
+    background: #007BFF;
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+}
+
+.estado-pendiente {
+    border-left: 4px solid #ffc107;
+}
+
+.estado-aceptado {
+    border-left: 4px solid #28a745;
+}
+
+.estado-rechazado {
+    border-left: 4px solid #dc3545;
+}
+
+.historial-info p {
+    margin: 3px 0;
+    font-size: 14px;
+}
+
+
+
+/* --- NOTIFICACIONES FLOTANTES --- */
+.notificaciones-modal {
+    position: absolute;
+    top: 60px;  /* Ajusta según la altura de tu header */
+    right: 20px;
+    width: 350px;
+    max-height: 500px;
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    z-index: 9999;
+    display: none; /* Oculto por defecto */
+    flex-direction: column;
+    overflow: hidden;
+    animation: fadeIn 0.2s ease;
+}
+
+.notificaciones-contenido {
+    padding: 15px;
+    overflow-y: auto;
+    max-height: 480px;
+}
+
+/* Botón de cierre (la X) */
+.cerrar-notificaciones {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    font-size: 20px;
+    cursor: pointer;
+    color: #555;
+}
+
+/* Animación suave */
+@keyframes fadeIn {
+    from {opacity: 0; transform: translateY(-10px);}
+    to {opacity: 1; transform: translateY(0);}
+}
