@@ -5,7 +5,114 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title id="tituloBienvenida">Bienvenida</title>
     <link rel="stylesheet" href="{{url_for('static', filename='styles_bienvenida.css')}}">
+    <!-- Style of the plugin -->
+    <link rel="stylesheet" href="plugin/components/Font Awesome/css/font-awesome.min.css">
+    <link rel="stylesheet" href="plugin/whatsapp-chat-support.css">
+    <style>
+        /* Estilos para el modal de reto pendiente */
+        .modal-reto {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            animation: fadeIn 0.3s ease-in-out;
+        }
 
+        .modal-contenido-reto {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 15% auto;
+            padding: 25px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border: 3px solid #fff;
+            animation: slideDown 0.4s ease-out;
+            color: white;
+            position: relative;
+        }
+
+        .modal-contenido-reto::before {
+            content: "🎾";
+            font-size: 40px;
+            display: block;
+            margin-bottom: 15px;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideDown {
+            from { 
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {transform: translateY(0);}
+            40% {transform: translateY(-10px);}
+            60% {transform: translateY(-5px);}
+        }
+
+        .btn-ver-retos {
+            background: linear-gradient(135deg, #ffd700, #ffed4e);
+            color: #333;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 15px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+        }
+
+        .btn-ver-retos:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(255, 215, 0, 0.6);
+        }
+
+        .btn-cerrar-modal {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 8px 15px;
+            border-radius: 15px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-cerrar-modal:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .retador-nombre {
+            font-size: 1.3em;
+            font-weight: bold;
+            margin: 10px 0;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+
+        .mensaje-reto {
+            font-size: 1.1em;
+            margin: 15px 0;
+            line-height: 1.4;
+        }
+    </style>
 </head>
 <body>  
     <header>
@@ -21,15 +128,26 @@
         </nav>
     </header>
 
+    <!-- Modal para retos pendientes -->
+    <div id="modalReto" class="modal-reto">
+        <div class="modal-contenido-reto">
+            <h3>¡Tienes un nuevo reto!</h3>
+            <div class="retador-nombre" id="retadorNombre"></div>
+            <div class="mensaje-reto" id="mensajeReto"></div>
+            <button class="btn-ver-retos" onclick="irARanking()">Ver Retos Pendientes</button>
+            <br>
+            <button class="btn-cerrar-modal" onclick="cerrarModal()">Cerrar</button>
+        </div>
+    </div>
+
     <br>
     {% if nombre %} 
-        <h2 class="bienvenida ">BIENVENID@@ ' {{ nombre }} ' AL AREÁ DE RESERVAS </h2>
+        <h2 class="bienvenida ">BIENVENID@ ' {{ nombre }} ' AL AREÁ DE RESERVAS </h2>
     {% endif %}
     <br>
     <br>
-    <div class="image-container">
-        <img id="imagen-cambioo" src="{{url_for('static', filename='img/imtenis5.png')}}" alt="logo" width="300" height="300">
-    </div>
+    <img id="imagen-cambioo" src="{{url_for('static', filename='img/imtenis5.png')}}" alt="logo" width="300" height="300">
+
     <script>
         let imagenes = [
             "{{ url_for('static', filename='img/imtenis.png') }}",
@@ -43,7 +161,77 @@
         setInterval(() => {
             index = (index + 1) % imagenes.length;
             document.getElementById("imagen-cambioo").src = imagenes[index]; 
-        }, 3000); // Ajusta el tiempo aquí (5000 = 5 segundos, 3000 = 3 segundos, etc.)
+        }, 3000);
+
+        // Función para verificar retos pendientes
+        function verificarRetosPendientes() {
+            fetch('/check_retos')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.tiene_reto) {
+                        // Mostrar el modal con la información del reto
+                        document.getElementById('retadorNombre').textContent = data.retador;
+                        document.getElementById('mensajeReto').textContent = data.mensaje || 'Te ha retado a un partido de tenis';
+                        document.getElementById('modalReto').style.display = 'block';
+                        
+                        // Opcional: Reproducir un sonido de notificación
+                        // reproducirSonidoNotificacion();
+                    }
+                })
+                .catch(error => {
+                    console.error('Error al verificar retos:', error);
+                });
+        }
+
+        // Función para ir al ranking
+        function irARanking() {
+            window.location.href = '/ranking';
+        }
+
+        // Función para cerrar el modal
+        function cerrarModal() {
+            document.getElementById('modalReto').style.display = 'none';
+        }
+
+        // Cerrar modal si se hace clic fuera del contenido
+        window.onclick = function(event) {
+            const modal = document.getElementById('modalReto');
+            if (event.target === modal) {
+                cerrarModal();
+            }
+        }
+
+        // Verificar retos pendientes cuando la página cargue
+        document.addEventListener('DOMContentLoaded', function() {
+            // Esperar un poco para que la página cargue completamente
+            setTimeout(verificarRetosPendientes, 1000);
+            
+            // Verificar cada 30 segundos por nuevos retos
+            setInterval(verificarRetosPendientes, 30000);
+        });
+
+        // Función opcional para reproducir sonido de notificación
+        function reproducirSonidoNotificacion() {
+            // Crear un audio context para un sonido simple
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = 800;
+                gainNode.gain.value = 0.1;
+                
+                oscillator.start();
+                setTimeout(() => {
+                    oscillator.stop();
+                }, 200);
+            } catch (e) {
+                console.log('No se pudo reproducir sonido:', e);
+            }
+        }
     </script>
 
     <br>
@@ -52,10 +240,5 @@
         <h2 class="primer_p_b">↓ HAS CLICK ↓</h2>
         <button type="submit">TENIS</button>
     </form>
-
-
-    
-
-    
 </body>
 </html>
