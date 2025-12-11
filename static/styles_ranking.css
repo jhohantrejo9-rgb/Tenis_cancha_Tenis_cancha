@@ -609,9 +609,20 @@ header {
 
 
 
-/* CODIGO ADAPTABLE A TODO TIPO DE PANTALLA */
 /* --------------------------------------------------------- */
-/* 🔥 UNIVERSAL RESPONSIVE — PARA TODO TIPO DE PANTALLAS     */
+/* 🔥 UNIVERSAL RESPONSIVE — PARA TODO TIPO DE PANTALLAS */
+/* --------------------------------------------------------- */
+
+/* 📌 Tarjetas adaptables — mantienen estilo sin deformarse */
+#jugadores-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 20px;
+    padding: 20px;
+}
+
+/* --------------------------------------------------------- */
+/* 📱 TABLETS — 900px o menos */
 /* --------------------------------------------------------- */
 
 @media (max-width: 900px) {
@@ -642,7 +653,7 @@ header {
         padding: 5px;
     }
 
-    /* --- BOTÓN DE NOTIFICACIONES --- */
+    /* --- BOTÓN NOTIFICACIONES --- */
     .notificaciones-btn {
         top: 140px;
         right: 10px;
@@ -651,43 +662,7 @@ header {
         font-size: 18px;
     }
 
-    /* --- BOTONES HOY / MAÑANA / CATEGORÍAS --- */
-    .categorias {
-        flex-wrap: wrap;
-        gap: 8px;
-        padding: 0 10px;
-    }
-
-    .categorias button {
-        font-size: 14px;
-        padding: 8px 15px;
-        width: 100%;
-    }
-
-    /* --- MODAL DE NOTIFICACIONES --- */
-    .notificaciones-modal {
-        width: 90%;
-        right: 5%;
-        top: 160px;
-    }
-}
-
-
-/* --------------------------------------------------------- */
-/* 📌 TARJETAS RESPONSIVE — MISMO ESTILO, TAMAÑO REDUCIDO   */
-/* --------------------------------------------------------- */
-
-/* Vista escritorio */
-#jugadores-container {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 20px;
-    padding: 20px;
-}
-
-/* Tablets */
-@media (max-width: 900px) {
-
+    /* --- TARJETAS (tablets) --- */
     #jugadores-container {
         grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
         gap: 15px;
@@ -702,11 +677,43 @@ header {
     .player-card img {
         height: 80%;
     }
+
+    /* --- BOTONES HOY/MAÑANA --- */
+    .categorias {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 0 10px;
+    }
+
+    .categorias button {
+        font-size: 14px;
+        padding: 8px 15px;
+        width: 100%;
+    }
+
+    /* --- MODAL NOTIFICACIONES --- */
+    .notificaciones-modal {
+        width: 90%;
+        right: 5%;
+        top: 160px;
+    }
 }
 
-/* Celulares */
+/* --------------------------------------------------------- */
+/* 📱 CELULARES — 600px o menos */
+/* --------------------------------------------------------- */
+
 @media (max-width: 600px) {
 
+    .logo {
+        font-size: 20px;
+    }
+
+    .menu li a {
+        font-size: 13px;
+    }
+
+    /* --- Tarjetas (celulares) --- */
     #jugadores-container {
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     }
@@ -729,37 +736,15 @@ header {
         padding: 8px;
         font-size: 14px;
     }
-}
 
-
-/* --------------------------------------------------------- */
-/* 📱 EXTRA — Para pantallas muy pequeñas (500px o menos)    */
-/* --------------------------------------------------------- */
-@media (max-width: 500px) {
-
-    .logo {
-        font-size: 20px;
-    }
-
-    .menu li a {
-        font-size: 13px;
-    }
-
+    /* --- Botón notificaciones --- */
     .notificaciones-btn {
         top: 150px;
         width: 40px;
         height: 40px;
     }
-}
 
-
-/* --------------------------------------------------------- */
-/* 📱 RESPONSIVE DEL LÁPIZ Y DEL MODAL                       */
-/* --------------------------------------------------------- */
-
-@media (max-width: 600px) {
-
-    /* El lápiz se acerca más al borde y baja un poquito */
+    /* --- Lápiz de editar perfil --- */
     .btn-editar-perfil {
         top: 210px;
         left: -50px;
@@ -789,9 +774,26 @@ header {
     }
 }
 
+/* --------------------------------------------------------- */
+/* 📱 PANTALLAS MUY PEQUEÑAS — 500px o menos */
+/* --------------------------------------------------------- */
+
+@media (max-width: 500px) {
+    .logo {
+        font-size: 20px;
+    }
+
+    .menu li a {
+        font-size: 13px;
+    }
+}
+
+/* --------------------------------------------------------- */
+/* 📱 EXTRA PEQUEÑO — 400px o menos */
+/* --------------------------------------------------------- */
+
 @media (max-width: 400px) {
 
-    /* Se ajusta perfectamente para pantallas muy pequeñas */
     .btn-editar-perfil {
         top: 200px;
         left: -40px;
