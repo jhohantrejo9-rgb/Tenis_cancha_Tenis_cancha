@@ -1046,6 +1046,7 @@ def procesar_recuperacion():
 
 
 
+
 #CAMBIAR IMAGENES CAMBIAR IMAGENES CAMBIAR IMAGENES CAMBIAR IMAGENES 
 
 @app.route('/admin_cambiar_imagen', methods=['GET', 'POST'])
@@ -1147,10 +1148,11 @@ def restablecer_imagen(config_id):
 
 
 
-
 #ESTA FUNCION ES PARA EL RAKING DE LOS JUGADORES  
 #ESTA FUNCION ES PARA EL RAKING DE LOS JUGADORES  
 
+
+# Agrega estas extensiones permitidas al inicio del archivo para poder escoger difernetes tipos de archivoz para ponerle a la targeta 
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'mp4', 'avi', 'mov', 'wmv'}
 
 def allowed_file(filename):
@@ -1399,6 +1401,7 @@ def admin_get_jugador(id):
         'imagen': jugador.imagen
     })
 
+# Modifica la función admin_guardar_jugador
 @app.route('/admin/guardar_jugador', methods=['POST'])
 def admin_guardar_jugador():
     try:
@@ -1445,6 +1448,7 @@ def admin_guardar_jugador():
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)})
 
+# Modifica también la función admin_eliminar_jugador
 @app.route('/admin/eliminar_jugador/<int:id>', methods=['DELETE'])
 def admin_eliminar_jugador(id):
     jugador = Jugador.query.get(id)
@@ -1796,8 +1800,6 @@ def limpiar_notificaciones():
     db.session.commit()
     
     return jsonify({'success': True})
-
-
 
 
 
