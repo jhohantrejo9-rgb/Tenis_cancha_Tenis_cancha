@@ -976,73 +976,7 @@ def cancelar_reserva_admin(reserva_id):
         flash('La reserva no existe o ya fue cancelada.', 'error')
     
     return redirect(url_for('admin_reservas'))
-
-
-
-#CAMBIAR IMAGENES CAMBIAR IMAGENES CAMBIAR IMAGENES CAMBIAR IMAGENES 
-
-@app.route('/admin_cambiar_imagen', methods=['GET', 'POST'])
-def admin_cambiar_imagen():
-    if 'nombre' not in session:
-        return redirect(url_for('index'))
     
-    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
-    if not usuario_actual or usuario_actual.rol != 'admin':
-        return redirect(url_for('index'))
-    
-    # Inicializar configuraciones si no existen
-    with app.app_context():
-        for i in range(1, 7):
-            cancha = f"cancha{i}"
-            if not ConfiguracionCancha.query.filter_by(cancha_numero=cancha).first():
-                nueva_config = ConfiguracionCancha(
-                    cancha_numero=cancha,
-                    imagen_actual="imagen_cancha_normal.png",
-                    cambiado_por="Sistema"
-                )
-                db.session.add(nueva_config)
-        db.session.commit()
-    
-    if request.method == 'POST':
-        cancha_seleccionada = request.form['cancha']
-        nueva_imagen = request.form['imagen']
-        
-        config = ConfiguracionCancha.query.filter_by(cancha_numero=cancha_seleccionada).first()
-        if config:
-            config.imagen_actual = nueva_imagen
-            config.fecha_cambio = datetime.utcnow()
-            config.cambiado_por = usuario_actual.nombre
-            db.session.commit()
-            flash(f'Imagen de {cancha_seleccionada} cambiada a {nueva_imagen}', 'success')
-        else:
-            flash('Error al encontrar la configuración de la cancha', 'error')
-        
-        return redirect(url_for('admin_cambiar_imagen'))
-    
-    # Obtener configuraciones actuales
-    configuraciones = ConfiguracionCancha.query.order_by(ConfiguracionCancha.cancha_numero).all()
-    
-    return render_template('admin_cambiar_imagen.html', configuraciones=configuraciones)
-
-@app.route('/restablecer_imagen/<int:config_id>', methods=['POST'])
-def restablecer_imagen(config_id):
-    if 'nombre' not in session:
-        return redirect(url_for('index'))
-    
-    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
-    if not usuario_actual or usuario_actual.rol != 'admin':
-        return redirect(url_for('index'))
-    
-    config = ConfiguracionCancha.query.get(config_id)
-    if config:
-        config.imagen_actual = "imagen_cancha_normal.png"
-        config.fecha_cambio = datetime.utcnow()
-        config.cambiado_por = usuario_actual.nombre
-        db.session.commit()
-        flash(f'Imagen de {config.cancha_numero} restablecida a normal', 'success')
-    
-    return redirect(url_for('admin_cambiar_imagen'))
-
 #ESto es para recuperar contraseña 
 # Ruta para mostrar el formulario de recuperación
 @app.route('/recuperar_contraseña', methods=['GET'])
