@@ -40,7 +40,7 @@
         .btn-eliminar-rapido:hover {
             background-color: #c82333;
         }
-
+        
         /* Nuevos estilos para multimedia */
         .multimedia-preview {
             max-width: 150px;
@@ -117,9 +117,13 @@
             <label>Puntos:</label>
             <input type="number" id="jugador-puntos" required>
             
-            <label>Imagen:</label>
-            <input type="file" id="jugador-imagen" accept="image/*">
-            <img id="preview-imagen" src="" style="max-width: 100px; display: none;">
+            <label>Multimedia (Imagen o Video):</label>
+            <input type="file" id="jugador-multimedia" accept="image/*,video/*">
+            <small class="tipo-archivo" id="tipo-archivo-info">Formatos permitidos: JPG, PNG, GIF, MP4, AVI, MOV</small>
+            
+            <div id="preview-container">
+                <!-- Vista previa se mostrará aquí -->
+            </div>
             
             <button type="button" onclick="guardarJugador()">Guardar</button>
             <button type="button" onclick="limpiarFormulario()">Nuevo</button>
@@ -153,7 +157,7 @@
     <script>
         // Variables globales
         let jugadoresData = [];
-
+        
         // Función para detectar tipo de archivo
         function getFileType(filename) {
             const ext = filename.split('.').pop().toLowerCase();
@@ -229,7 +233,6 @@
             }
         });
         
-        // Cargar jugadores al inicio
         // Cargar jugadores al inicio
         function cargarJugadores() {
             fetch('/admin/get_jugadores')
@@ -310,7 +313,6 @@
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    // Actualizar visualización de puntos
                     const puntosElement = document.querySelector(`.puntos-${jugadorId}`);
                     if (puntosElement) {
                         puntosElement.textContent = data.nuevos_puntos;
@@ -365,8 +367,6 @@
             document.getElementById('resultado-busqueda').innerHTML = '';
         }
 
-        // Función para modificación rápida de puntos
-        
         // Función para modificación rápida de puntos
         function modificarPuntosRapido(accion) {
             const nombreJugador = document.getElementById('jugador-nombre-rapido').value.trim();
@@ -536,6 +536,6 @@
 
         // Cargar datos al iniciar
         document.addEventListener('DOMContentLoaded', cargarJugadores);
-    </script>  
+    </script>
 </body>
 </html>
