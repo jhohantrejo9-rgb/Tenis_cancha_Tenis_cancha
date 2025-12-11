@@ -118,6 +118,13 @@ with app.app_context():
         db.session.add(nuevo_admin)
         db.session.commit()
 
+#CERRAR CESSION 
+#ESTE CODIGO ES PARA EL BOTON DE CERRAR CESSION 
+@app.route('/logout')
+def logout():
+    session.clear()   # elimina toda la sesión
+    return redirect(url_for('index'))  # vuelve al login (index.html)
+
 # Función mejorada para convertir hora a minutos con validación
 def hora_a_minutos(hora_str):
     """Convierte una hora en formato 'HH:MM' a Minutos totales con validación."""
@@ -1103,7 +1110,105 @@ def procesar_recuperacion():
 
 
 
+
+
+#CAMBIAR IMAGENES CAMBIAR IMAGENES CAMBIAR IMAGENES CAMBIAR IMAGENES 
+
+@app.route('/admin_cambiar_imagen', methods=['GET', 'POST'])
+def admin_cambiar_imagen():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
     
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    # Obtener fechas de hoy y mañana
+    ahora = datetime.now(pytz.timezone('America/Bogota'))
+    fecha_hoy = ahora.strftime('%d/%m/%Y')
+    fecha_manana = (ahora + timedelta(days=1)).strftime('%d/%m/%Y')
+    
+    if request.method == 'POST':
+        cancha_seleccionada = request.form['cancha']
+        nueva_imagen = request.form['imagen']
+        dia_aplicable = request.form['dia_aplicable']
+        hora_inicio = request.form.get('hora_inicio', '00:00')
+        hora_fin = request.form.get('hora_fin', '23:59')
+        
+        # Validar horas
+        if not re.match(r'^\d{1,2}:\d{2}$', hora_inicio) or not re.match(r'^\d{1,2}:\d{2}$', hora_fin):
+            flash('Formato de hora inválido. Use HH:MM', 'error')
+            return redirect(url_for('admin_cambiar_imagen'))
+        
+        # Eliminar configuraciones existentes para esta cancha en los días seleccionados
+        if dia_aplicable == 'ambas':
+            ConfiguracionCancha.query.filter(
+                ConfiguracionCancha.cancha_numero == cancha_seleccionada,
+                ConfiguracionCancha.fecha_especifica.in_([fecha_hoy, fecha_manana])
+            ).delete()
+            
+            for fecha in [fecha_hoy, fecha_manana]:
+                nueva_config = ConfiguracionCancha(
+                    cancha_numero=cancha_seleccionada,
+                    imagen_actual=nueva_imagen,
+                    cambiado_por=usuario_actual.nombre,
+                    dia_aplicable=dia_aplicable,
+                    fecha_especifica=fecha,
+                    hora_inicio=hora_inicio,
+                    hora_fin=hora_fin
+                )
+                db.session.add(nueva_config)
+        else:
+            fecha = fecha_hoy if dia_aplicable == 'hoy' else fecha_manana
+            ConfiguracionCancha.query.filter(
+                ConfiguracionCancha.cancha_numero == cancha_seleccionada,
+                ConfiguracionCancha.fecha_especifica == fecha
+            ).delete()
+            
+            nueva_config = ConfiguracionCancha(
+                cancha_numero=cancha_seleccionada,
+                imagen_actual=nueva_imagen,
+                cambiado_por=usuario_actual.nombre,
+                dia_aplicable=dia_aplicable,
+                fecha_especifica=fecha,
+                hora_inicio=hora_inicio,
+                hora_fin=hora_fin
+            )
+            db.session.add(nueva_config)
+        
+        db.session.commit()
+        flash(f'Imagen de {cancha_seleccionada} cambiada a {nueva_imagen} para {dia_aplicable} entre {hora_inicio} y {hora_fin}', 'success')
+        return redirect(url_for('admin_cambiar_imagen'))
+    
+    # Obtener configuraciones actuales
+    configuraciones = ConfiguracionCancha.query.filter(
+        ConfiguracionCancha.fecha_especifica.in_([fecha_hoy, fecha_manana])
+    ).order_by(ConfiguracionCancha.cancha_numero, ConfiguracionCancha.fecha_especifica).all()
+    
+    return render_template('admin_cambiar_imagen.html', 
+                         configuraciones=configuraciones,
+                         fecha_hoy=fecha_hoy,
+                         fecha_manana=fecha_manana)
+
+@app.route('/restablecer_imagen/<int:config_id>', methods=['POST'])
+def restablecer_imagen(config_id):
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    config = ConfiguracionCancha.query.get(config_id)
+    if config:
+        db.session.delete(config)
+        db.session.commit()
+        flash(f'Imagen de {config.cancha_numero} restablecida a normal para {config.fecha_especifica}', 'success')
+    
+    return redirect(url_for('admin_cambiar_imagen'))
+
+
+
 
 
 
@@ -1111,6 +1216,12 @@ def procesar_recuperacion():
 
 #ESTA FUNCION ES PARA EL RAKING DE LOS JUGADORES  
 #ESTA FUNCION ES PARA EL RAKING DE LOS JUGADORES  
+
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'mp4', 'avi', 'mov', 'wmv'}
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
 
 # Ruta para usuarios
 @app.route('/ranking')
@@ -1119,7 +1230,8 @@ def ranking():
         return redirect(url_for('index'))
     
     usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
-    return render_template('ranking.html', user_id=usuario_actual.id)
+    session['user_id'] = usuario_actual.id  # Guardar en sesión también
+    return render_template('ranking.html', user_id=usuario_actual.id, current_user=usuario_actual)
 
 @app.route('/get_jugadores')
 def get_jugadores():
@@ -1360,7 +1472,7 @@ def admin_guardar_jugador():
         usuario_id = request.form.get('usuario_id')
         categoria = request.form.get('categoria')
         puntos = int(request.form.get('puntos'))
-        imagen = request.files.get('imagen')
+        multimedia = request.files.get('multimedia')  # Cambiado de 'imagen' a 'multimedia'
         
         if id:  # Edición
             jugador = Jugador.query.get(id)
@@ -1371,7 +1483,6 @@ def admin_guardar_jugador():
             jugador.categoria = categoria
             jugador.puntos = puntos
         else:  # Nuevo
-            # Verificar si ya existe un jugador para este usuario
             existente = Jugador.query.filter_by(usuario_id=usuario_id).first()
             if existente:
                 return jsonify({'success': False, 'error': 'Este usuario ya tiene un jugador asociado'})
@@ -1384,9 +1495,14 @@ def admin_guardar_jugador():
             )
             db.session.add(jugador)
         
-        if imagen:
-            filename = f"jugador_{jugador.id}.{imagen.filename.split('.')[-1]}"
-            imagen.save(os.path.join(app.static_folder, 'img/jugadores', filename))
+        if multimedia and allowed_file(multimedia.filename):
+            # Guardar con extensión original
+            extension = multimedia.filename.rsplit('.', 1)[1].lower()
+            filename = f"jugador_{jugador.id}.{extension}"
+            filepath = os.path.join(app.static_folder, 'img/jugadores', filename)
+            
+            # Guardar el archivo
+            multimedia.save(filepath)
             jugador.imagen = filename
         
         db.session.commit()
@@ -1402,19 +1518,21 @@ def admin_eliminar_jugador(id):
         return jsonify({'success': False})
     
     try:
-        # Eliminar imagen si no es la default
+        # Eliminar archivo multimedia si no es el default
         if jugador.imagen != 'default_player.jpg':
             try:
-                os.remove(os.path.join(app.static_folder, 'img/jugadores', jugador.imagen))
-            except:
-                pass
+                filepath = os.path.join(app.static_folder, 'img/jugadores', jugador.imagen)
+                if os.path.exists(filepath):
+                    os.remove(filepath)
+            except Exception as e:
+                print(f"Error al eliminar archivo: {e}")
         
         db.session.delete(jugador)
         db.session.commit()
         return jsonify({'success': True})
-    except:
+    except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False})
+        return jsonify({'success': False, 'error': str(e)})
 
 @app.route('/admin/modificar_puntos', methods=['POST'])
 def admin_modificar_puntos():
@@ -1744,6 +1862,191 @@ def limpiar_notificaciones():
     db.session.commit()
     
     return jsonify({'success': True})
+
+
+
+
+
+
+
+#MODIFIACACION DE IMAGEN O VIDEO CADA USUARIO PUEDA CAMBIAR 
+#CODIGO PARA PODER MODIFICAR LA IMAGEN O VIDEO DE SU PROPIO USUARIO DE SU TARGETA DE RANKING
+
+import os
+import time  # Necesario para usar time.time()
+from werkzeug.utils import secure_filename
+
+# Configuración - Agrega esto junto con las otras configuraciones
+UPLOAD_FOLDER = 'static/img/jugadores'
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'mp4', 'avi', 'mov', 'wmv'}
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+# Rutas para manejar archivos de perfil
+@app.route('/obtener_archivos_usuario')
+def obtener_archivos_usuario():
+    if 'nombre' not in session:
+        return jsonify({'error': 'No autorizado'}), 401
+    
+    jugador_id = request.args.get('jugador_id')
+    
+    # Verificar que el usuario solo pueda ver sus propios archivos
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if str(usuario_actual.id) != str(jugador_id):
+        return jsonify({'error': 'No autorizado para ver estos archivos'}), 403
+    
+    # Obtener todos los archivos del usuario
+    archivos = []
+    try:
+        if os.path.exists(UPLOAD_FOLDER):
+            for filename in os.listdir(UPLOAD_FOLDER):
+                if filename.startswith(f'user_{jugador_id}_'):
+                    archivos.append(filename)
+    except Exception as e:
+        print(f"Error al leer archivos: {e}")
+    
+    return jsonify({'archivos': archivos})
+
+@app.route('/subir_media_perfil', methods=['POST'])
+def subir_media_perfil():
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'error': 'No autorizado'}), 401
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    
+    if 'archivo' not in request.files:
+        return jsonify({'success': False, 'error': 'No se subió ningún archivo'})
+    
+    file = request.files['archivo']
+    if file.filename == '':
+        return jsonify({'success': False, 'error': 'No se seleccionó archivo'})
+    
+    print(f"DEBUG: Form data recibido: {request.form}")
+    print(f"DEBUG: Archivo recibido: {file.filename}")
+    
+    # Intentar obtener jugador_id de diferentes maneras
+    jugador_id = request.form.get('jugador_id')
+    
+    # Si no está en form, intentar obtenerlo de otra manera
+    if not jugador_id or jugador_id == '':
+        # Intentar obtener del usuario actual
+        jugador_id = str(usuario_actual.id)
+        print(f"DEBUG: Usando ID del usuario actual: {jugador_id}")
+    
+    print(f"DEBUG: usuario_actual.id = {usuario_actual.id}, tipo = {type(usuario_actual.id)}")
+    print(f"DEBUG: jugador_id a usar = {jugador_id}, tipo = {type(jugador_id)}")
+    
+    # Verificar que el jugador_id sea válido
+    if not jugador_id or jugador_id == '':
+        return jsonify({'success': False, 'error': 'ID de jugador no proporcionado'}), 400
+    
+    # Verificar que el usuario solo pueda subir para sí mismo
+    try:
+        if int(usuario_actual.id) != int(jugador_id):
+            print(f"ERROR: IDs no coinciden: {usuario_actual.id} != {jugador_id}")
+            return jsonify({'success': False, 'error': 'No autorizado - IDs no coinciden'}), 403
+    except ValueError as e:
+        print(f"ERROR en conversión de IDs: {e}")
+        return jsonify({'success': False, 'error': f'ID de jugador inválido: {jugador_id}'}), 400
+    
+    if file and allowed_file(file.filename):
+        # Crear nombre único para el archivo
+        extension = file.filename.rsplit('.', 1)[1].lower()
+        filename = f"user_{jugador_id}_{int(time.time())}.{extension}"
+        filename = secure_filename(filename)
+        
+        # Asegurar que la carpeta existe
+        if not os.path.exists(UPLOAD_FOLDER):
+            os.makedirs(UPLOAD_FOLDER)
+        
+        # Guardar archivo
+        filepath = os.path.join(UPLOAD_FOLDER, filename)
+        file.save(filepath)
+        print(f"DEBUG: Archivo guardado en {filepath}")
+        
+        # Actualizar en la base de datos - Buscar el jugador asociado al usuario
+        jugador = Jugador.query.filter_by(usuario_id=jugador_id).first()
+        if jugador:
+            # Eliminar archivo anterior si no es el default
+            if jugador.imagen and jugador.imagen != 'default_player.jpg':
+                try:
+                    old_filepath = os.path.join(UPLOAD_FOLDER, jugador.imagen)
+                    if os.path.exists(old_filepath) and old_filepath != filepath:
+                        os.remove(old_filepath)
+                        print(f"DEBUG: Archivo anterior eliminado: {old_filepath}")
+                except Exception as e:
+                    print(f"Error al eliminar archivo anterior: {e}")
+            
+            # Actualizar la imagen del jugador
+            jugador.imagen = filename
+            db.session.commit()
+            
+            print(f"DEBUG: Jugador actualizado con archivo {filename}")
+            return jsonify({'success': True, 'filename': filename})
+        else:
+            # Si no existe el jugador, crearlo
+            nuevo_jugador = Jugador(
+                usuario_id=jugador_id,
+                categoria='cuarta',  # Categoría por defecto
+                puntos=0,
+                imagen=filename
+            )
+            db.session.add(nuevo_jugador)
+            db.session.commit()
+            
+            print(f"DEBUG: Jugador creado con archivo {filename}")
+            return jsonify({'success': True, 'filename': filename})
+    
+    return jsonify({'success': False, 'error': 'Tipo de archivo no permitido'})
+
+@app.route('/cambiar_media_perfil', methods=['POST'])
+def cambiar_media_perfil():
+    if 'nombre' not in session:
+        return jsonify({'success': False, 'error': 'No autorizado'}), 401
+    
+    data = request.json
+    jugador_id = data.get('jugador_id')
+    archivo = data.get('archivo')
+    
+    # Verificar que el usuario solo pueda cambiar su propia media
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if int(usuario_actual.id) != int(jugador_id):  # CORREGIDO: convertir a int
+        return jsonify({'success': False, 'error': 'No autorizado'}), 403
+    
+    # Verificar que el archivo pertenece al usuario
+    if archivo.startswith(f'user_{jugador_id}_'):
+        # Buscar el jugador
+        jugador = Jugador.query.filter_by(usuario_id=jugador_id).first()
+        if jugador:
+            # Eliminar archivo anterior si no es el default
+            if jugador.imagen and jugador.imagen != 'default_player.jpg' and jugador.imagen != archivo:
+                try:
+                    old_filepath = os.path.join(UPLOAD_FOLDER, jugador.imagen)
+                    if os.path.exists(old_filepath):
+                        os.remove(old_filepath)
+                except Exception as e:
+                    print(f"Error al eliminar archivo anterior: {e}")
+            
+            # Actualizar la imagen del jugador
+            jugador.imagen = archivo
+            db.session.commit()
+            return jsonify({'success': True})
+        else:
+            # Si no existe el jugador, crearlo
+            nuevo_jugador = Jugador(
+                usuario_id=jugador_id,
+                categoria='cuarta',  # Categoría por defecto
+                puntos=0,
+                imagen=archivo
+            )
+            db.session.add(nuevo_jugador)
+            db.session.commit()
+            return jsonify({'success': True})
+    
+    return jsonify({'success': False, 'error': 'Archivo no válido'})
+
+
 
 
 

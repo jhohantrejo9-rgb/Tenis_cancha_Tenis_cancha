@@ -223,7 +223,7 @@
             top: 100%;
             left: 0;
             right: 0;
-            background: white;
+            background: black;
             border-radius: 5px;
             box-shadow: 0 4px 10px rgba(0,0,0,0.1);
             max-height: 300px;
@@ -277,9 +277,79 @@
             color: #666;
             font-style: italic;
         }
+
+        /* Estilos para videos */
+        .media-container {
+            position: relative;
+            display: inline-block;
+            cursor: pointer;
+            overflow: hidden;
+            width: 100%;
+            height: 180px;
+        }
+
+        .jugador-media {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 0px 0px 0 0;
+        }
+
+        video.jugador-media {
+            background: #000;
+        }
+
+        .play-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: white;
+            background: rgba(0,0,0,0.5);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.8;
+            transition: opacity 0.3s;
+            display: none; /* ← NUEVO: Oculta el icono de play */
+        }
+
+        .media-container:hover .play-icon {
+            opacity: 1;
+        }
+
+        .tipo-media-indicator {
+            font-size: 10px;
+            background: #3498db;
+            color: white;
+            padding: 2px 5px;
+            border-radius: 3px;
+            margin-top: 5px;
+            display: inline-block;
+        }
+
+        .player-text-content {
+            padding: 10px 15px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .player-card h3,
+        .player-card h2,
+        .player-card p {
+            font-family: serif, sans-serif;
+            margin: 0.5px 0;
+            padding: 0;
+        }
     </style>
 </head>
-<body data-user-id="{{ user_id }}">
+<body data-user-id="{{ session.get('user_id', current_user.id if current_user.is_authenticated else '') }}">
     <header>
         <nav class="nav">
             <div class="logo">RANKING</div>
@@ -338,10 +408,42 @@
 
     <div id="jugadores-container"></div>
 
+
+    <!-- USUARIO PUEDA CAMBIAR IMAGEN O VIDEO SE SU PROPIA TARGETA -->
+    <!-- Modal para cambiar imagen/video de parte del propio usuario  -->
+    <div id="modal-cambiar-media" class="modal-cambiar-media" style="display: none;">
+        <div class="modal-contenido">
+            <span class="cerrar-modal">&times;</span>
+            <h3>Cambiar mi imagen/video</h3>
+            
+            <div class="opciones-media">
+                <div class="opcion-media" onclick="seleccionarTipo('imagen')">
+                    <i class="fas fa-image"></i>
+                    <span>Subir imagen</span>
+                </div>
+                <div class="opcion-media" onclick="seleccionarTipo('video')">
+                    <i class="fas fa-video"></i>
+                    <span>Subir video</span>
+                </div>
+            </div>
+            
+            <div id="formulario-subida" style="display: none;">
+                <input type="file" id="input-archivo" accept="image/*,video/*" style="margin: 15px 0;">
+                <div id="vista-previa" style="margin: 15px 0;"></div>
+                <button id="btn-subir" onclick="subirMedia()">Subir y cambiar</button>
+            </div>
+            
+            <div id="mis-archivos" style="margin-top: 20px;">
+                <h4>Mis archivos subidos</h4>
+                <div id="lista-archivos" class="lista-archivos"></div>
+            </div>
+        </div>
+    </div>
+
     <script>
         let notificacionesGlobales = [];
         let historialRetos = [];
-        let todosLosJugadores = []; // Para almacenar todos los jugadores para la búsqueda
+        let todosLosJugadores = [];
         
         // --- Referencias al DOM ---
         const modal = document.getElementById('notificaciones-modal');
@@ -349,6 +451,39 @@
         const span = document.querySelector('.cerrar-notificaciones');
         const buscadorInput = document.getElementById('buscador-input');
         const resultadosBusqueda = document.getElementById('resultados-busqueda');
+
+        // --- Inicialización ---
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('User ID en body dataset:', document.body.dataset.userId);
+            console.log('User ID type:', typeof document.body.dataset.userId);
+            
+            filtrarCategoria('primera');
+            cargarTodosLosJugadores();
+            cargarNotificaciones();
+            setInterval(cargarNotificaciones, 30000);
+            
+            buscadorInput.addEventListener('input', function() {
+                buscarJugadores(this.value);
+            });
+            
+            buscadorInput.addEventListener('focus', function() {
+                if (this.value.length >= 2) {
+                    buscarJugadores(this.value);
+                }
+            });
+        });
+        // Función para detectar tipo de archivo
+        function getFileType(filename) {
+            if (!filename) return 'image';
+            const ext = filename.split('.').pop().toLowerCase();
+            const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'];
+            const videoExts = ['mp4', 'avi', 'mov', 'wmv', 'flv', 'webm', 'mkv'];
+            
+            if (imageExts.includes(ext)) return 'image';
+            if (videoExts.includes(ext)) return 'video';
+            return 'image';
+        }
+
 
         // --- Cargar todos los jugadores para búsqueda ---
         function cargarTodosLosJugadores() {
@@ -592,14 +727,6 @@
             }
         };
 
-        // --- Actualizar contador ---
-        function actualizarContadorNotificaciones() {
-            const contador = document.getElementById('notificaciones-contador');
-            const noLeidas = notificacionesGlobales.filter(n => !n.leida);
-            contador.textContent = noLeidas.length;
-            contador.style.display = noLeidas.length ? 'block' : 'none';
-        }
-
         // --- Actualizar vistas (pendientes, todas, historial) ---
         function actualizarVistaNotificaciones() {
             const retosPendientes = notificacionesGlobales.filter(n => 
@@ -784,25 +911,197 @@
             });
         }
         
+        //ESTO ES PARA PONERLE VIDEOS Y FOTOS A LAS TARGETAS 
+        // --- Funciones para cambiar media del perfil ---
+        let tipoMediaSeleccionado = '';
+        let archivoSeleccionado = null;
+        let archivosUsuario = [];
 
-        // --- Inicialización ---
-        document.addEventListener('DOMContentLoaded', function() {
-            filtrarCategoria('primera');
-            cargarTodosLosJugadores(); // Cargar todos los jugadores para búsqueda
-            cargarNotificaciones();
-            setInterval(cargarNotificaciones, 30000);
+        function abrirModalCambiarMedia(jugadorId) {
+            document.getElementById('modal-cambiar-media').style.display = 'flex';
+            cargarArchivosUsuario(jugadorId);
+        }
+
+        function cerrarModalCambiarMedia() {
+            document.getElementById('modal-cambiar-media').style.display = 'none';
+            document.getElementById('formulario-subida').style.display = 'none';
+            document.getElementById('vista-previa').innerHTML = '';
+            tipoMediaSeleccionado = '';
+            archivoSeleccionado = null;
+        }
+
+        function seleccionarTipo(tipo) {
+            tipoMediaSeleccionado = tipo;
+            document.getElementById('formulario-subida').style.display = 'block';
+            document.getElementById('input-archivo').accept = tipo === 'imagen' ? 'image/*' : 'video/*';
+            document.getElementById('input-archivo').value = '';
+            document.getElementById('vista-previa').innerHTML = '';
             
-            // Event listeners para el buscador
-            buscadorInput.addEventListener('input', function() {
-                buscarJugadores(this.value);
-            });
+            // Configurar evento para vista previa
+            document.getElementById('input-archivo').onchange = function(e) {
+                archivoSeleccionado = e.target.files[0];
+                mostrarVistaPrevia(archivoSeleccionado);
+            };
+        }
+
+        function mostrarVistaPrevia(archivo) {
+            const vistaPrevia = document.getElementById('vista-previa');
+            vistaPrevia.innerHTML = '';
             
-            buscadorInput.addEventListener('focus', function() {
-                if (this.value.length >= 2) {
-                    buscarJugadores(this.value);
+            if (archivo) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    if (tipoMediaSeleccionado === 'imagen') {
+                        vistaPrevia.innerHTML = `<img src="${e.target.result}" style="max-width: 200px; max-height: 150px; border-radius: 5px;">`;
+                    } else {
+                        vistaPrevia.innerHTML = `
+                            <video controls style="max-width: 200px; max-height: 150px; border-radius: 5px;">
+                                <source src="${e.target.result}" type="${archivo.type}">
+                            </video>
+                        `;
+                    }
+                };
+                reader.readAsDataURL(archivo);
+            }
+        }
+
+        function cargarArchivosUsuario(jugadorId) {
+            fetch(`/obtener_archivos_usuario?jugador_id=${jugadorId}`)
+                .then(response => response.json())
+                .then(data => {
+                    archivosUsuario = data.archivos || [];
+                    mostrarArchivosUsuario();
+                })
+                .catch(error => {
+                    console.error('Error cargando archivos:', error);
+                });
+        }
+
+        function mostrarArchivosUsuario() {
+            const listaArchivos = document.getElementById('lista-archivos');
+            listaArchivos.innerHTML = '';
+            
+            if (archivosUsuario.length === 0) {
+                listaArchivos.innerHTML = '<p>No tienes archivos subidos</p>';
+                return;
+            }
+            
+            archivosUsuario.forEach(archivo => {
+                const div = document.createElement('div');
+                div.className = 'archivo-item';
+                div.onclick = () => seleccionarArchivoExistente(archivo);
+                
+                const esVideo = archivo.toLowerCase().endsWith('.mp4') || 
+                            archivo.toLowerCase().endsWith('.avi') ||
+                            archivo.toLowerCase().endsWith('.mov');
+                
+                const src = `/static/img/jugadores/${archivo}`;
+                
+                if (esVideo) {
+                    div.innerHTML = `
+                        <video muted autoplay loop>
+                            <source src="${src}" type="video/mp4">
+                        </video>
+                        <button class="btn-seleccionar-archivo" onclick="usarArchivoExistente('${archivo}')">Usar</button>
+                    `;
+                } else {
+                    div.innerHTML = `
+                        <img src="${src}" alt="Archivo" onerror="this.src='/static/img/jugadores/default_player.jpg'">
+                        <button class="btn-seleccionar-archivo" onclick="usarArchivoExistente('${archivo}')">Usar</button>
+                    `;
                 }
+                
+                listaArchivos.appendChild(div);
             });
-        });
+        }
+
+        function seleccionarArchivoExistente(archivoNombre) {
+            // Remover selección anterior
+            document.querySelectorAll('.archivo-item').forEach(item => {
+                item.classList.remove('seleccionado');
+            });
+            
+            // Agregar selección actual
+            event.currentTarget.classList.add('seleccionado');
+        }
+
+        function usarArchivoExistente(archivoNombre) {
+            event.stopPropagation();
+            
+            if (confirm('¿Usar esta imagen/video como tu nueva foto de perfil?')) {
+                const userId = document.body.dataset.userId;
+                
+                if (!userId || userId === '') {
+                    alert('Error: No se pudo identificar tu usuario. Recarga la página.');
+                    return;
+                }
+                
+                fetch('/cambiar_media_perfil', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        jugador_id: userId,
+                        archivo: archivoNombre
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('¡Foto de perfil actualizada!');
+                        cerrarModalCambiarMedia();
+                        location.reload(); // Recargar para ver cambios
+                    } else {
+                        alert('Error: ' + (data.error || 'Error al actualizar'));
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error de conexión');
+                });
+            }
+        }
+
+        function subirMedia() {
+            if (!archivoSeleccionado) {
+                alert('Por favor selecciona un archivo primero');
+                return;
+            }
+            
+            // Obtener el ID del body (debería estar ahí si el HTML está bien renderizado)
+            const userId = document.body.dataset.userId;
+            
+            if (!userId || userId === '') {
+                alert('Error: No se pudo identificar tu usuario. Recarga la página.');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('archivo', archivoSeleccionado);
+            formData.append('tipo', tipoMediaSeleccionado);
+            formData.append('jugador_id', userId);  // Usamos el ID del body
+            
+            console.log('Enviando formulario con jugador_id:', userId);
+            
+            fetch('/subir_media_perfil', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('¡Archivo subido y establecido como tu foto de perfil!');
+                    cerrarModalCambiarMedia();
+                    location.reload(); // Recargar para ver cambios
+                } else {
+                    alert('Error: ' + (data.error || 'Error al subir el archivo'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error de conexión');
+            });
+        }
+
     </script>
 </body>
 </html>

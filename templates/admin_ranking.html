@@ -40,6 +40,47 @@
         .btn-eliminar-rapido:hover {
             background-color: #c82333;
         }
+
+        /* Nuevos estilos para multimedia */
+        .multimedia-preview {
+            max-width: 150px;
+            max-height: 150px;
+            margin-top: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .video-preview {
+            width: 100%;
+            height: auto;
+        }
+        
+        .tipo-archivo {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .media-container {
+            position: relative;
+            display: inline-block;
+        }
+        
+        .play-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: white;
+            background: rgba(0,0,0,0.5);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
     </style>
 </head>
 <body>
@@ -112,7 +153,83 @@
     <script>
         // Variables globales
         let jugadoresData = [];
+
+        // Función para detectar tipo de archivo
+        function getFileType(filename) {
+            const ext = filename.split('.').pop().toLowerCase();
+            const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'];
+            const videoExts = ['mp4', 'avi', 'mov', 'wmv', 'flv', 'webm', 'mkv'];
+            
+            if (imageExts.includes(ext)) return 'image';
+            if (videoExts.includes(ext)) return 'video';
+            return 'unknown';
+        }
         
+        // Vista previa de multimedia
+        document.getElementById('jugador-multimedia').addEventListener('change', function(e) {
+            const file = this.files[0];
+            const previewContainer = document.getElementById('preview-container');
+            const tipoInfo = document.getElementById('tipo-archivo-info');
+            
+            previewContainer.innerHTML = '';
+            
+            if (file) {
+                const fileType = getFileType(file.name);
+                const url = URL.createObjectURL(file);
+                
+                if (fileType === 'image') {
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.className = 'multimedia-preview';
+                    img.alt = 'Vista previa';
+                    previewContainer.appendChild(img);
+                    tipoInfo.textContent = `Tipo: Imagen - ${file.name}`;
+                } else if (fileType === 'video') {
+                    const videoContainer = document.createElement('div');
+                    videoContainer.className = 'media-container';
+                    
+                    const video = document.createElement('video');
+                    video.src = url;
+                    video.className = 'multimedia-preview video-preview';
+                    video.controls = false;
+                    video.muted = true;
+                    video.onloadeddata = function() {
+                        // Capturar thumbnail del video
+                        const canvas = document.createElement('canvas');
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+                        
+                        // Crear imagen thumbnail
+                        const thumbnail = document.createElement('img');
+                        thumbnail.src = canvas.toDataURL();
+                        thumbnail.className = 'multimedia-preview';
+                        previewContainer.innerHTML = '';
+                        previewContainer.appendChild(thumbnail);
+                        
+                        // Agregar icono de play
+                        const playIcon = document.createElement('div');
+                        playIcon.className = 'play-icon';
+                        playIcon.innerHTML = '▶';
+                        thumbnail.parentNode.style.position = 'relative';
+                        thumbnail.parentNode.appendChild(playIcon);
+                    };
+                    
+                    const playIcon = document.createElement('div');
+                    playIcon.className = 'play-icon';
+                    playIcon.innerHTML = '▶';
+                    
+                    videoContainer.appendChild(video);
+                    videoContainer.appendChild(playIcon);
+                    previewContainer.appendChild(videoContainer);
+                    tipoInfo.textContent = `Tipo: Video - ${file.name}`;
+                } else {
+                    tipoInfo.textContent = `Tipo de archivo no soportado: ${file.name}`;
+                }
+            }
+        });
+        
+        // Cargar jugadores al inicio
         // Cargar jugadores al inicio
         function cargarJugadores() {
             fetch('/admin/get_jugadores')
@@ -130,12 +247,31 @@
                     data.forEach(jugador => {
                         const div = document.createElement('div');
                         div.className = 'jugador-item';
+                        
+                        // Detectar tipo de multimedia
+                        const fileType = getFileType(jugador.imagen || '');
+                        let mediaHTML = '';
+                        
+                        if (fileType === 'video') {
+                            mediaHTML = `
+                                <div class="media-container">
+                                    <video class="multimedia-preview" muted onclick="this.paused ? this.play() : this.pause()">
+                                        <source src="/static/img/jugadores/${jugador.imagen}" type="video/mp4">
+                                    </video>
+                                    <div class="play-icon">▶</div>
+                                </div>
+                            `;
+                        } else {
+                            mediaHTML = `<img src="/static/img/jugadores/${jugador.imagen || 'default_player.jpg'}" class="multimedia-preview">`;
+                        }
+                        
                         div.innerHTML = `
-                            <img src="{{ url_for('static', filename='img/jugadores/') }}${jugador.imagen || 'default_player.jpg'}" width="50">
+                            ${mediaHTML}
                             <div class="jugador-info">
                                 <span><strong>${jugador.nombre}</strong></span>
                                 <span>Categoría: ${jugador.categoria}</span>
                                 <span>Puntos: <span class="puntos-${jugador.id}">${jugador.puntos}</span></span>
+                                <span class="tipo-archivo">${fileType === 'video' ? '🎬 Video' : '🖼️ Imagen'}</span>
                             </div>
                             <div class="jugador-acciones">
                                 <button onclick="editarJugador(${jugador.id})">Editar</button>
@@ -230,110 +366,66 @@
         }
 
         // Función para modificación rápida de puntos
-        // Función para modificación rápida de puntos - VERSIÓN SIMPLE
-    function modificarPuntosRapido(accion) {
-        const nombreJugador = document.getElementById('jugador-nombre-rapido').value.trim();
-        const puntosInput = document.getElementById('puntos-cantidad');
-        const puntos = parseInt(puntosInput.value);
         
-        if (!nombreJugador) {
-            alert('Ingresa el nombre del jugador');
-            return;
-        }
-        
-        if (!puntos || isNaN(puntos) || puntos <= 0) {
-            alert('Ingresa una cantidad válida de puntos');
-            return;
-        }
-        
-        // Buscar el jugador por nombre
-        const jugador = jugadoresData.find(j => 
-            j.nombre.toLowerCase() === nombreJugador.toLowerCase()
-        );
-        
-        if (!jugador) {
-            alert('Jugador no encontrado. Usa la búsqueda para encontrar jugadores.');
-            return;
-        }
-        
-        // Hacer la petición directamente
-        fetch('/admin/modificar_puntos', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                jugador_id: jugador.id,
-                puntos: puntos,
-                accion: accion
-            })
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                // Actualizar visualización de puntos
-                const puntosElement = document.querySelector(`.puntos-${jugador.id}`);
-                if (puntosElement) {
-                    puntosElement.textContent = data.nuevos_puntos;
-                }
-                
-                // Actualizar los datos locales
-                const jugadorIndex = jugadoresData.findIndex(j => j.id === jugador.id);
-                if (jugadorIndex !== -1) {
-                    jugadoresData[jugadorIndex].puntos = data.nuevos_puntos;
-                }
-                
-                alert(data.message);
-                
-                // Limpiar el campo de nombre después de la operación exitosa
-                document.getElementById('jugador-nombre-rapido').value = '';
-            } else {
-                alert(data.message || 'Error al modificar puntos');
+        // Función para modificación rápida de puntos
+        function modificarPuntosRapido(accion) {
+            const nombreJugador = document.getElementById('jugador-nombre-rapido').value.trim();
+            const puntosInput = document.getElementById('puntos-cantidad');
+            const puntos = parseInt(puntosInput.value);
+            
+            if (!nombreJugador) {
+                alert('Ingresa el nombre del jugador');
+                return;
             }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('Error al conectar con el servidor');
-        });
-    }
-
-    // La función modificarPuntos original se mantiene igual
-    function modificarPuntos(jugadorId, accion) {
-        const puntosInput = document.getElementById(`puntos-${jugadorId}`);
-        const puntos = parseInt(puntosInput.value);
-        
-        if (!puntos || isNaN(puntos) || puntos <= 0) {
-            alert('Ingrese una cantidad válida de puntos');
-            return;
-        }
-        
-        fetch('/admin/modificar_puntos', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                jugador_id: jugadorId,
-                puntos: parseInt(puntos),
-                accion: accion
-            })
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                // Actualizar visualización de puntos
-                const puntosElement = document.querySelector(`.puntos-${jugadorId}`);
-                if (puntosElement) {
-                    puntosElement.textContent = data.nuevos_puntos;
-                }
-                alert(data.message);
-            } else {
-                alert(data.message || 'Error al modificar puntos');
+            
+            if (!puntos || isNaN(puntos) || puntos <= 0) {
+                alert('Ingresa una cantidad válida de puntos');
+                return;
             }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('Error al conectar con el servidor');
-        });
-    }
+            
+            const jugador = jugadoresData.find(j => 
+                j.nombre.toLowerCase() === nombreJugador.toLowerCase()
+            );
+            
+            if (!jugador) {
+                alert('Jugador no encontrado. Usa la búsqueda para encontrar jugadores.');
+                return;
+            }
+            
+            fetch('/admin/modificar_puntos', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    jugador_id: jugador.id,
+                    puntos: puntos,
+                    accion: accion
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const puntosElement = document.querySelector(`.puntos-${jugador.id}`);
+                    if (puntosElement) {
+                        puntosElement.textContent = data.nuevos_puntos;
+                    }
+                    
+                    const jugadorIndex = jugadoresData.findIndex(j => j.id === jugador.id);
+                    if (jugadorIndex !== -1) {
+                        jugadoresData[jugadorIndex].puntos = data.nuevos_puntos;
+                    }
+                    
+                    alert(data.message);
+                    document.getElementById('jugador-nombre-rapido').value = '';
+                } else {
+                    alert(data.message || 'Error al modificar puntos');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error al conectar con el servidor');
+            });
+        }
 
-        // Funciones restantes (editar, eliminar, etc.)
         function editarJugador(id) {
             const jugador = jugadoresData.find(j => j.id === id);
             if (jugador) {
@@ -342,13 +434,43 @@
                 document.getElementById('jugador-categoria').value = jugador.categoria;
                 document.getElementById('jugador-puntos').value = jugador.puntos;
                 
-                const preview = document.getElementById('preview-imagen');
-                if (jugador.imagen) {
-                    preview.src = "{{ url_for('static', filename='img/jugadores/') }}" + jugador.imagen;
-                    preview.style.display = 'block';
+                const previewContainer = document.getElementById('preview-container');
+                const tipoInfo = document.getElementById('tipo-archivo-info');
+                const fileType = getFileType(jugador.imagen || '');
+                
+                previewContainer.innerHTML = '';
+                if (jugador.imagen && jugador.imagen !== 'default_player.jpg') {
+                    const mediaUrl = `/static/img/jugadores/${jugador.imagen}`;
+                    
+                    if (fileType === 'image') {
+                        const img = document.createElement('img');
+                        img.src = mediaUrl;
+                        img.className = 'multimedia-preview';
+                        img.alt = 'Vista previa actual';
+                        previewContainer.appendChild(img);
+                        tipoInfo.textContent = `Archivo actual: Imagen - ${jugador.imagen}`;
+                    } else if (fileType === 'video') {
+                        const video = document.createElement('video');
+                        video.src = mediaUrl;
+                        video.className = 'multimedia-preview video-preview';
+                        video.controls = false;
+                        video.muted = true;
+                        
+                        const playIcon = document.createElement('div');
+                        playIcon.className = 'play-icon';
+                        playIcon.innerHTML = '▶';
+                        
+                        const container = document.createElement('div');
+                        container.className = 'media-container';
+                        container.appendChild(video);
+                        container.appendChild(playIcon);
+                        previewContainer.appendChild(container);
+                        tipoInfo.textContent = `Archivo actual: Video - ${jugador.imagen}`;
+                    }
+                } else {
+                    tipoInfo.textContent = 'Formatos permitidos: JPG, PNG, GIF, MP4, AVI, MOV';
                 }
                 
-                // Scroll al formulario
                 document.getElementById('form-jugador').scrollIntoView({ behavior: 'smooth' });
             }
         }
@@ -376,7 +498,7 @@
             const usuarioId = document.getElementById('jugador-usuario').value;
             const categoria = document.getElementById('jugador-categoria').value;
             const puntos = document.getElementById('jugador-puntos').value;
-            const imagen = document.getElementById('jugador-imagen').files[0];
+            const multimedia = document.getElementById('jugador-multimedia').files[0];
             
             if (!usuarioId || !categoria || !puntos) {
                 alert('Complete todos los campos obligatorios');
@@ -387,7 +509,7 @@
             formData.append('usuario_id', usuarioId);
             formData.append('categoria', categoria);
             formData.append('puntos', puntos);
-            if (imagen) formData.append('imagen', imagen);
+            if (multimedia) formData.append('multimedia', multimedia);
             
             fetch('/admin/guardar_jugador', {
                 method: 'POST',
@@ -408,24 +530,12 @@
         function limpiarFormulario() {
             document.getElementById('form-jugador').reset();
             document.getElementById('jugador-id').value = '';
-            document.getElementById('preview-imagen').style.display = 'none';
+            document.getElementById('preview-container').innerHTML = '';
+            document.getElementById('tipo-archivo-info').textContent = 'Formatos permitidos: JPG, PNG, GIF, MP4, AVI, MOV';
         }
-
-        // Vista previa de imagen
-        document.getElementById('jugador-imagen').addEventListener('change', function(e) {
-            const preview = document.getElementById('preview-imagen');
-            if (this.files && this.files[0]) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    preview.src = e.target.result;
-                    preview.style.display = 'block';
-                }
-                reader.readAsDataURL(this.files[0]);
-            }
-        });
 
         // Cargar datos al iniciar
         document.addEventListener('DOMContentLoaded', cargarJugadores);
-    </script>
+    </script>  
 </body>
 </html>
