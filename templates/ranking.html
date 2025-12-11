@@ -347,6 +347,8 @@
             margin: 0.5px 0;
             padding: 0;
         }
+       
+
     </style>
 </head>
 <body data-user-id="{{ session.get('user_id', current_user.id if current_user.is_authenticated else '') }}">
@@ -408,7 +410,6 @@
 
     <div id="jugadores-container"></div>
 
-
     <!-- USUARIO PUEDA CAMBIAR IMAGEN O VIDEO SE SU PROPIA TARGETA -->
     <!-- Modal para cambiar imagen/video de parte del propio usuario  -->
     <div id="modal-cambiar-media" class="modal-cambiar-media" style="display: none;">
@@ -440,7 +441,11 @@
         </div>
     </div>
 
+
     <script>
+
+
+
         let notificacionesGlobales = [];
         let historialRetos = [];
         let todosLosJugadores = [];
@@ -484,10 +489,8 @@
             return 'image';
         }
 
-
         // --- Cargar todos los jugadores para búsqueda ---
         function cargarTodosLosJugadores() {
-            // Cargar jugadores de todas las categorías
             const categorias = ['primera', 'segunda', 'tercera', 'cuarta'];
             let promesas = [];
             
@@ -538,15 +541,31 @@
                     div.className = 'resultado-item';
                     div.onclick = () => seleccionarJugador(jugador);
                     
+                    const fileType = getFileType(jugador.imagen || '');
                     const imagenSrc = jugador.imagen ? 
                         `/static/img/jugadores/${jugador.imagen}` : 
                         '/static/img/jugadores/default_player.jpg';
                     
+                    let mediaHTML = '';
+                    if (fileType === 'video') {
+                        mediaHTML = `
+                            <div class="media-container" style="width:30px;height:30px;border-radius:50%;">
+                                <video class="resultado-imagen" muted autoplay loop>
+                                    <source src="${imagenSrc}" type="video/mp4">
+                                </video>
+                                <div class="play-icon" style="width:15px;height:15px;font-size:8px;display:none;">▶</div>
+                            </div>
+                        `;
+                    } else {
+                        mediaHTML = `<img src="${imagenSrc}" alt="${jugador.nombre}" class="resultado-imagen" onerror="this.src='/static/img/jugadores/default_player.jpg'">`;
+                    }
+                    
                     div.innerHTML = `
-                        <img src="${imagenSrc}" alt="${jugador.nombre}" class="resultado-imagen" onerror="this.src='/static/img/jugadores/default_player.jpg'">
+                        ${mediaHTML}
                         <div class="resultado-info">
                             <div class="resultado-nombre">${jugador.nombre} ${jugador.es_mismo_usuario ? '(Tú)' : ''}</div>
                             <div class="resultado-categoria">${jugador.categoria} • ${jugador.puntos} puntos</div>
+
                         </div>
                     `;
                     resultadosBusqueda.appendChild(div);
@@ -558,11 +577,9 @@
 
         // --- Seleccionar jugador desde búsqueda ---
         function seleccionarJugador(jugador) {
-            // Limpiar búsqueda
             buscadorInput.value = '';
             resultadosBusqueda.style.display = 'none';
             
-            // Mostrar solo el jugador seleccionado
             const container = document.getElementById('jugadores-container');
             container.innerHTML = '';
             
@@ -576,21 +593,37 @@
                 ? `<button disabled style="background: linear-gradient(135deg, #e0e0e0, #b0b0b0, #f5f5f5); cursor:not-allowed;">Tú mismo ⭐</button>`
                 : `<button onclick="enviarRetoDirecto(${jugador.id}, '${jugador.nombre}')">Retar Jugador</button>`;
 
-            const imagenSrc = jugador.imagen ? 
+            const fileType = getFileType(jugador.imagen || '');
+            const mediaSrc = jugador.imagen ? 
                 `/static/img/jugadores/${jugador.imagen}` : 
                 '/static/img/jugadores/default_player.jpg';
 
+            let mediaHTML = '';
+            if (fileType === 'video') {
+                mediaHTML = `
+                    <div class="media-container">
+                        <video class="jugador-media" loop muted autoplay>
+                            <source src="${mediaSrc}" type="video/mp4">
+                        </video>
+                        <div class="play-icon" style="display:none;">▶</div>
+                    </div>
+                `;
+            } else {
+                mediaHTML = `<img src="${mediaSrc}" alt="${jugador.nombre}" class="jugador-media" onerror="this.src='/static/img/jugadores/default_player.jpg'">`;
+            }
+
             card.innerHTML = `
-                <img src="${imagenSrc}" alt="${jugador.nombre}" onerror="this.src='/static/img/jugadores/default_player.jpg'">
-                <h3>${jugador.nombre} ${jugador.es_mismo_usuario ? '<span class="tu-tarjeta">(Tú)</span>' : ''}</h3>
-                <p>Categoría: ${jugador.categoria}</p>
-                <p>✪ Puntos: ${jugador.puntos}</p>
-                <p>Posición: ${obtenerPosicion(jugador)}</p>
+                ${mediaHTML}
+                <div class="player-text-content">
+                    <h3>${jugador.nombre} ${jugador.es_mismo_usuario ? '<span class="tu-tarjeta">(Tú)</span>' : ''}</h3>
+                    <p>Categoría: ${jugador.categoria}</p>
+                    <p>✪ Puntos: ${jugador.puntos}</p>
+                    <p>Posición: ${obtenerPosicion(jugador)}</p>
+                </div>
                 ${botonReto}
             `;
             container.appendChild(card);
             
-            // Mostrar mensaje informativo
             const mensaje = document.createElement('div');
             mensaje.style.textAlign = 'center';
             mensaje.style.marginTop = '10px';
@@ -625,26 +658,57 @@
                     data.forEach((jugador, index) => {
                         const card = document.createElement('div');
                         card.className = 'player-card';
+
                         if (jugador.es_mismo_usuario) {
                             card.classList.add('tu-tarjeta');
                         }
 
+                        // BOTÓN DE RETO
                         const botonReto = jugador.es_mismo_usuario
                             ? `<button disabled style="background: linear-gradient(135deg, #e0e0e0, #b0b0b0, #f5f5f5); cursor:not-allowed;">Tú mismo ⭐</button>`
                             : `<button onclick="enviarRetoDirecto(${jugador.id}, '${jugador.nombre}')">Retar Jugador</button>`;
 
-                        const imagenSrc = jugador.imagen ? 
-                            `/static/img/jugadores/${jugador.imagen}` : 
-                            '/static/img/jugadores/default_player.jpg';
+                        // TIPO DE ARCHIVO
+                        const fileType = getFileType(jugador.imagen || '');
+                        const mediaSrc = jugador.imagen
+                            ? `/static/img/jugadores/${jugador.imagen}`
+                            : '/static/img/jugadores/default_player.jpg';
 
+                        let mediaHTML = '';
+                        if (fileType === 'video') {
+                            mediaHTML = `
+                                <div class="media-container">
+                                    <video class="jugador-media" loop muted autoplay>
+                                        <source src="${mediaSrc}" type="video/mp4">
+                                    </video>
+                                    <div class="play-icon" style="display:none;">▶</div>
+                                </div>
+                            `;
+                        } else {
+                            mediaHTML = `<img src="${mediaSrc}" alt="${jugador.nombre}" class="jugador-media" onerror="this.src='/static/img/jugadores/default_player.jpg'">`;
+                        }
+
+                        // NUEVO: BOTÓN DE EDICIÓN SOLO PARA EL USUARIO ACTUAL
+                        // NUEVO: BOTÓN DE EDICIÓN SOLO PARA EL USUARIO ACTUAL
+                        const botonEdicion = jugador.es_mismo_usuario
+                            ? `<button class="btn-editar-perfil" onclick="abrirModalCambiarMedia(${jugador.id})">
+                                ✏️
+                            </button>`
+                            : '';
+
+                        // ARMADO DE LA TARJETA
                         card.innerHTML = `
-                            <img src="${imagenSrc}" alt="${jugador.nombre}" onerror="this.src='/static/img/jugadores/default_player.jpg'">
-                            <h3>${jugador.nombre} ${jugador.es_mismo_usuario ? '<span class="tu-tarjeta">(Tú)</span>' : ''}</h3>
-                            <p>Categoría: ${jugador.categoria}</p>
-                            <p>✪ Puntos: ${jugador.puntos}</p>
-                            <p>Posición: ${index + 1}</p>
+                            ${botonEdicion}
+                            ${mediaHTML}
+                            <div class="player-text-content">
+                                <h3>${jugador.nombre} ${jugador.es_mismo_usuario ? '<span class="tu-tarjeta">(Tú)</span>' : ''}</h3>
+                                <p>Categoría: ${jugador.categoria}</p>
+                                <p>✪ Puntos: ${jugador.puntos}</p>
+                                <p>Posición: ${index + 1}</p>
+                            </div>
                             ${botonReto}
                         `;
+
                         container.appendChild(card);
                     });
                 })
@@ -653,6 +717,30 @@
                     document.getElementById('jugadores-container').innerHTML = '<p>Error al cargar los jugadores</p>';
                 });
         }
+
+
+        // Función para controlar videos (ahora innecesaria pero la dejamos por si acaso)
+        function toggleVideo(element) {
+            const video = element.querySelector('video');
+            const playIcon = element.querySelector('.play-icon');
+            
+            if (video.paused) {
+                video.play();
+                playIcon.style.opacity = '0';
+            } else {
+                video.pause();
+                playIcon.style.opacity = '0.8';
+            }
+        }
+
+        // Pausar todos los videos cuando se cambia de vista
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                document.querySelectorAll('video').forEach(video => {
+                    video.pause();
+                });
+            }
+        });
 
         // --- Enviar reto directo ---
         function enviarRetoDirecto(jugadorId, jugadorNombre) {
@@ -727,6 +815,20 @@
             }
         };
 
+        // --- Actualizar contador ---
+        function actualizarContadorNotificaciones() {
+            const contador = document.getElementById('notificaciones-contador');
+            
+            // Solo contar retos pendientes NO leídos
+            const retosPendientes = notificacionesGlobales.filter(n => 
+                n.tipo === 'reto_pendiente' && (n.leida === false || n.leida === 0)
+            );
+
+            contador.textContent = retosPendientes.length;
+            contador.style.display = retosPendientes.length ? 'block' : 'none';
+        }
+
+
         // --- Actualizar vistas (pendientes, todas, historial) ---
         function actualizarVistaNotificaciones() {
             const retosPendientes = notificacionesGlobales.filter(n => 
@@ -798,7 +900,6 @@
                 const div = document.createElement('div');
                 div.className = 'historial-item';
                 
-                // 👇 Añadimos clase según estado
                 if (reto.estado === 'aceptado') {
                     div.classList.add('aceptado');
                 } else if (reto.estado === 'rechazado') {
@@ -835,11 +936,9 @@
             document.getElementById(`tab-${tabName}`).classList.add('active');
             event.target.classList.add('active');
             
-            // 🔥 CARGAR DATOS ESPECÍFICOS AL CAMBIAR DE PESTAÑA
             if (tabName === 'pendientes') {
                 cargarRetosPendientes();
             } else if (tabName === 'historial') {
-                // El historial ya se carga con cargarNotificaciones()
             }
         }
 
@@ -883,7 +982,6 @@
                 });
         }
 
-
         function responderReto(id, res) {
             fetch(`/${res === 'aceptado' ? 'aceptar_reto' : 'rechazar_reto'}`, {
                 method: 'POST',
@@ -895,11 +993,9 @@
                 if (data.success) {
                     alert(`Has ${res === 'aceptado' ? 'aceptado' : 'rechazado'} el reto correctamente`);
                     
-                    // 🔥 ACTUALIZAR TODAS LAS VISTAS
-                    cargarNotificaciones();      // Actualizar notificaciones globales
-                    cargarRetosPendientes();     // Actualizar específicamente retos pendientes
+                    cargarNotificaciones();
+                    cargarRetosPendientes();
                     
-                    // Cambiar a la pestaña de historial para ver el resultado
                     cambiarTab('historial');
                 } else {
                     alert('Error: ' + (data.error || 'Error al procesar la respuesta'));
@@ -910,8 +1006,7 @@
                 alert('Error de conexión');
             });
         }
-        
-        //ESTO ES PARA PONERLE VIDEOS Y FOTOS A LAS TARGETAS 
+
         // --- Funciones para cambiar media del perfil ---
         let tipoMediaSeleccionado = '';
         let archivoSeleccionado = null;
@@ -1101,7 +1196,6 @@
                 alert('Error de conexión');
             });
         }
-
     </script>
 </body>
 </html>
