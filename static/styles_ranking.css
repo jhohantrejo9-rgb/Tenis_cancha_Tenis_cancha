@@ -723,7 +723,7 @@ header {
     }
 
     .player-card img {
-        height: 88%;  /* ← CAMBIADO: 100% → 88% (misma proporción que escritorio) */
+        height: 100%;  /* ← CAMBIADO: 100% → 88% (misma proporción que escritorio) */
         object-fit: cover;  /* ← Añade esto para consistencia */
         object-position: center;  /* ← Añade esto para centrar */
     }
