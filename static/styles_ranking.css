@@ -452,163 +452,161 @@ header {
 
 /*codigo del lapiz */
 
- /* Estilos para el modal de cambio de media */
-        .modal-cambiar-media {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.7);
-            z-index: 10000;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
+/* Estilos para el modal de cambio de media */
+.modal-cambiar-media {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7);
+    z-index: 10000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
 
-        .modal-contenido {
-            background: white;
-            padding: 25px;
-            border-radius: 10px;
-            width: 80%;
-            max-width: 600px;
-            max-height: 80vh;
-            overflow-y: auto;
-            position: relative;
-        }
+.modal-contenido {
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    width: 80%;
+    max-width: 600px;
+    max-height: 80vh;
+    overflow-y: auto;
+    position: relative;
+}
 
-        .cerrar-modal {
-            position: absolute;
-            top: 10px;
-            right: 15px;
-            font-size: 24px;
-            cursor: pointer;
-            color: #666;
-        }
+.cerrar-modal {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    font-size: 24px;
+    cursor: pointer;
+    color: #666;
+}
 
-        .opciones-media {
-            display: flex;
-            gap: 20px;
-            margin: 20px 0;
-            justify-content: center;
-        }
+.opciones-media {
+    display: flex;
+    gap: 20px;
+    margin: 20px 0;
+    justify-content: center;
+}
 
-        .opcion-media {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 15px;
-            border: 2px solid #ddd;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.3s;
-            width: 120px;
-        }
+.opcion-media {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 15px;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s;
+    width: 120px;
+}
 
-        .opcion-media:hover {
-            border-color: #3498db;
-            background: #f8f9fa;
-        }
+.opcion-media:hover {
+    border-color: #3498db;
+    background: #f8f9fa;
+}
 
-        .opcion-media i {
-            font-size: 30px;
-            margin-bottom: 10px;
-            color: #3498db;
-        }
+.opcion-media i {
+    font-size: 30px;
+    margin-bottom: 10px;
+    color: #3498db;
+}
 
-        .lista-archivos {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-            gap: 10px;
-            margin-top: 15px;
-        }
+.lista-archivos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+    margin-top: 15px;
+}
 
-        .archivo-item {
-            position: relative;
-            border: 2px solid #ddd;
-            border-radius: 5px;
-            overflow: hidden;
-            cursor: pointer;
-            height: 100px;
-        }
+.archivo-item {
+    position: relative;
+    border: 2px solid #ddd;
+    border-radius: 5px;
+    overflow: hidden;
+    cursor: pointer;
+    height: 100px;
+}
 
-        .archivo-item:hover {
-            border-color: #3498db;
-        }
+.archivo-item:hover {
+    border-color: #3498db;
+}
 
-        .archivo-item.seleccionado {
-            border-color: #28a745;
-            border-width: 3px;
-        }
+.archivo-item.seleccionado {
+    border-color: #28a745;
+    border-width: 3px;
+}
 
-        .archivo-item img, .archivo-item video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
+.archivo-item img, .archivo-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
 
-        .btn-seleccionar-archivo {
-            position: absolute;
-            bottom: 5px;
-            right: 5px;
-            background: #28a745;
-            color: white;
-            border: none;
-            padding: 3px 8px;
-            border-radius: 3px;
-            font-size: 12px;
-            cursor: pointer;
-        }
+.btn-seleccionar-archivo {
+    position: absolute;
+    bottom: 5px;
+    right: 5px;
+    background: #28a745;
+    color: white;
+    border: none;
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-size: 12px;
+    cursor: pointer;
+}
 
-        #btn-subir {
-            background: #28a745;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 5px;
-            cursor: pointer;
-            font-weight: bold;
-            width: 100%;
-            margin-top: 10px;
-        }
+#btn-subir {
+    background: #28a745;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+    width: 100%;
+    margin-top: 10px;
+}
 
-        #btn-subir:hover {
-            background: #218838;
-        }
+#btn-subir:hover {
+    background: #218838;
+}
 
-        /* 🔥 Botón del lápiz SIN fondo, SIN borde, y SIN color rojo */
-        .btn-editar-perfil {
-            position: absolute;
-            top: 240px;
-            left: -75px;
-            background: transparent !important;  /* sin fondo */
-            border: none !important;             /* sin borde */
-            width: 30px;
-            height: 30px;
-            cursor: pointer;
-            z-index: 100;
-            display: flex;
-            align-items: flex-start;
-            justify-content: flex-start;
-            color: #000;                         /* 🔥 lápiz negro (cámbialo si quieres otro color) */
-            font-size: 22px;
-            text-shadow: none;
-        }
+/* 🔥 Botón del lápiz SIN fondo, SIN borde, y SIN color rojo */
+.btn-editar-perfil {
+    position: absolute;
+    top: 240px;
+    left: -75px;
+    background: transparent !important;  /* sin fondo */
+    border: none !important;             /* sin borde */
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
+    z-index: 100;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    color: #000;                         /* 🔥 lápiz negro (cámbialo si quieres otro color) */
+    font-size: 22px;
+    text-shadow: none;
+}
 
-        /* Efecto hover suave */
-        .btn-editar-perfil:hover {
-            transform: scale(1.15);
-        }
+/* Efecto hover suave */
+.btn-editar-perfil:hover {
+    transform: scale(1.15);
+}
 
-        /* Ya no se usa FontAwesome en el lápiz */
-        .player-card {
-            position: relative;
-        }
-
-
-
-
-
+/* Ya no se usa FontAwesome en el lápiz */
+.player-card {
+    position: relative;
+}
+ 
+ 
+ 
 /* --------------------------------------------------------- */
 /* 🔥 UNIVERSAL RESPONSIVE — PARA TODO TIPO DE PANTALLAS */
 /* --------------------------------------------------------- */
@@ -671,11 +669,13 @@ header {
 
     .player-card {
         width: 100%;
-        height: 300px;
+        height: 300px;  /* Tarjeta más pequeña en tablets */
     }
 
     .player-card img {
-        height: 80%;
+        height: 88%;  /* ← CAMBIADO: 80% → 88% (misma proporción que escritorio) */
+        object-fit: cover;  /* ← Añade esto para consistencia */
+        object-position: center;  /* ← Añade esto para centrar */
     }
 
     /* --- BOTONES HOY/MAÑANA --- */
@@ -719,11 +719,13 @@ header {
     }
 
     .player-card {
-        height: 270px;
+        height: 270px;  /* Tarjeta aún más pequeña en celulares */
     }
 
     .player-card img {
-        height: 100%;
+        height: 88%;  /* ← CAMBIADO: 100% → 88% (misma proporción que escritorio) */
+        object-fit: cover;  /* ← Añade esto para consistencia */
+        object-position: center;  /* ← Añade esto para centrar */
     }
 
     .player-card h3,
@@ -795,9 +797,11 @@ header {
 @media (max-width: 400px) {
 
     .btn-editar-perfil {
-        top: 200px;
+        top: 190px;  /* Ajustado por la altura reducida de la tarjeta */
         left: -40px;
         font-size: 18px;
+        width: 24px;
+        height: 24px;
     }
 
     .modal-contenido {
@@ -805,4 +809,3 @@ header {
         max-width: 300px;
     }
 }
- 
