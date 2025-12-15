@@ -805,3 +805,63 @@ header {
         max-width: 300px;
     }
 }
+
+
+
+
+/* --------------------------------------------------------- */
+/* 🖼️🎥 FIX DEFINITIVO RESPONSIVE PARA IMÁGENES Y VIDEOS */
+/* --------------------------------------------------------- */
+
+.media-container {
+    width: 100%;
+    height: 180px;
+    overflow: hidden;
+    position: relative;
+    display: block;
+}
+
+/* Imagen y video iguales */
+.jugador-media {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Video */
+video.jugador-media {
+    background-color: #000;
+}
+
+/* --------------------------------------------------------- */
+/* 📱 TABLETS */
+/* --------------------------------------------------------- */
+@media (max-width: 900px) {
+    .media-container {
+        height: 160px;
+    }
+}
+
+/* --------------------------------------------------------- */
+/* 📱 CELULARES */
+/* --------------------------------------------------------- */
+@media (max-width: 600px) {
+    .media-container {
+        height: 140px;
+    }
+}
+
+/* --------------------------------------------------------- */
+/* 📱 MUY PEQUEÑO */
+/* --------------------------------------------------------- */
+@media (max-width: 400px) {
+    .media-container {
+        height: 120px;
+    }
+
+    .jugador-media {
+        object-fit: contain;
+        background-color: #000;
+    }
+}
