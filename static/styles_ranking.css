@@ -848,7 +848,7 @@ video.jugador-media {
 /* --------------------------------------------------------- */
 @media (max-width: 600px) {
     .media-container {
-        height: 140px;
+        height: 120px;
     }
 }
 
