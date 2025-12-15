@@ -563,7 +563,7 @@
                     div.innerHTML = `
                         ${mediaHTML}
                         <div class="resultado-info">
-                            <div class="resultado-nombre">${jugador.nombre} ${jugador.es_mismo_usuario}</div>
+                            <div class="resultado-nombre">${jugador.nombre} ${jugador.es_mismo_usuario ? '(Tú)' : ''}</div>
                             <div class="resultado-categoria">${jugador.categoria} • ${jugador.puntos} puntos</div>
 
                         </div>
@@ -609,13 +609,17 @@
                     </div>
                 `;
             } else {
-                mediaHTML = `<img src="${mediaSrc}" alt="${jugador.nombre}" class="jugador-media" onerror="this.src='/static/img/jugadores/default_player.jpg'">`;
+                mediaHTML = `
+                    <div class="media-container">
+                        <img src="${mediaSrc}" alt="${jugador.nombre}" class="jugador-media" onerror="this.src='/static/img/jugadores/default_player.jpg'">
+                    </div>
+                `;
             }
 
             card.innerHTML = `
                 ${mediaHTML}
                 <div class="player-text-content">
-                    <h3>${jugador.nombre} ${jugador.es_mismo_usuario ? '<span class="tu-tarjeta">(Tú)</span>' : ''}</h3>
+                    <h3>${jugador.nombre}</h3>
                     <p>Categoría: ${jugador.categoria}</p>
                     <p>✪ Puntos: ${jugador.puntos}</p>
                     <p>Posición: ${obtenerPosicion(jugador)}</p>
@@ -685,7 +689,11 @@
                                 </div>
                             `;
                         } else {
-                            mediaHTML = `<img src="${mediaSrc}" alt="${jugador.nombre}" class="jugador-media" onerror="this.src='/static/img/jugadores/default_player.jpg'">`;
+                            mediaHTML = `
+                                <div class="media-container">
+                                    <img src="${mediaSrc}" alt="${jugador.nombre}" class="jugador-media" onerror="this.src='/static/img/jugadores/default_player.jpg'">
+                                </div>
+                            `;
                         }
 
                         // NUEVO: BOTÓN DE EDICIÓN SOLO PARA EL USUARIO ACTUAL
@@ -701,7 +709,7 @@
                             ${botonEdicion}
                             ${mediaHTML}
                             <div class="player-text-content">
-                                <h3>${jugador.nombre} ${jugador.es_mismo_usuario ? '<span class="tu-tarjeta">(Tú)</span>' : ''}</h3>
+                                <h3>${jugador.nombre}</h3>
                                 <p>Categoría: ${jugador.categoria}</p>
                                 <p>✪ Puntos: ${jugador.puntos}</p>
                                 <p>Posición: ${index + 1}</p>
