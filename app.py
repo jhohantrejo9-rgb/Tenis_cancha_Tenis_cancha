@@ -19,7 +19,7 @@ app.secret_key = 'your_secret_key'
 TIMEZONE = pytz.timezone('America/Bogota')
 # Configuración de la base de datos
 # Configuración de la base de datos PostgreSQL (usa TU URL real de Render)
-app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql://tenis_db_y6y5_user:Q81RTFER7GxVP2GjjlYDSFj2YMgQdO9l@dpg-d4tj3jkhg0os73ech82g-a.virginia-postgres.render.com/tenis_db_y6y5?sslmode=require'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'postgresql:postgresql://tenis_bd_l6yd_user:FBTtxpYBL35NMI85FG1swhUkwMEce41E@dpg-d51imbp5pdvs73e91ft0-a/tenis_bd_l6yd?sslmode=require'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
     'connect_args': {
@@ -64,10 +64,14 @@ class Reserva(db.Model):
 #modelo para cambiar las canchas 
 class ConfiguracionCancha(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    cancha_numero = db.Column(db.String(10), nullable=False, unique=True)
+    cancha_numero = db.Column(db.String(10), nullable=False)
     imagen_actual = db.Column(db.String(50), nullable=False, default="imagen_cancha_normal.png")
     fecha_cambio = db.Column(db.DateTime, default=datetime.utcnow)
     cambiado_por = db.Column(db.String(100), nullable=False)
+    dia_aplicable = db.Column(db.String(10), nullable=False, default="ambas")
+    fecha_especifica = db.Column(db.String(20))
+    hora_inicio = db.Column(db.String(8))  # Formato HH:MM
+    hora_fin = db.Column(db.String(8))    # Formato HH:MM
 
 # Añade este modelo después de los otros modelos en app.py estons modelos son del ranking de jugadores 
 class Jugador(db.Model):
@@ -233,49 +237,65 @@ def horas():
 def canchas():
     selected_time = request.args.get('time')
     if selected_time:
-        # Validar formato de hora antes de guardar en sesión
         if re.match(r'^\d{1,2}:\d{2}$', selected_time):
             session['time'] = selected_time
         else:
             flash('Formato de hora inválido', 'error')
             return redirect(url_for('horas'))
     
-    # Verificar si el usuario ya tiene reserva para este día
     puede_reservar = not session.get('tiene_reserva', False)
+    fecha_actual = session.get('date')
+    hora_actual = session.get('time', '00:00')  # Hora seleccionada por el usuario
     
-    # Obtener reservas existentes
-    reservas = Reserva.query.filter_by(fecha=session.get('date'), hora=selected_time).all()
+    # Convertir a minutos para comparación
+    hora_actual_min = hora_a_minutos(hora_actual)
     
-    # Obtener configuraciones de imágenes de canchas
-    configuraciones_db = ConfiguracionCancha.query.all()
-    configuraciones_canchas = {
-        config.cancha_numero: {
-            'imagen_actual': config.imagen_actual,
-            'fecha_cambio': config.fecha_cambio,
-            'cambiado_por': config.cambiado_por
-        } 
-        for config in configuraciones_db
-    }
+    # Obtener TODAS las configuraciones para la fecha actual
+    configuraciones_db = ConfiguracionCancha.query.filter(
+        ConfiguracionCancha.fecha_especifica == fecha_actual
+    ).all()
+    
+    # Filtrar las configuraciones que aplican para la hora actual
+    configuraciones_canchas = {}
+    for config in configuraciones_db:
+        hora_inicio_min = hora_a_minutos(config.hora_inicio) if config.hora_inicio else 0
+        hora_fin_min = hora_a_minutos(config.hora_fin) if config.hora_fin else 1439  # 23:59
+        
+        # Verificar si la hora actual está dentro del rango configurado
+        if hora_inicio_min <= hora_actual_min <= hora_fin_min:
+            configuraciones_canchas[config.cancha_numero] = {
+                'imagen_actual': config.imagen_actual,
+                'fecha_cambio': config.fecha_cambio,
+                'cambiado_por': config.cambiado_por
+            }
+    
+    # Obtener reservas existentes para esa fecha y hora
+    reservas = Reserva.query.filter_by(
+        fecha=fecha_actual,
+        hora=hora_actual
+    ).all()
     
     # Inicializar estado de canchas
-    canchas_estado = {
-        f'cancha{i}': {
-            'estado': 'disponible', 
+    canchas_estado = {}
+    for i in range(1, 7):
+        cancha = f'cancha{i}'
+        config = configuraciones_canchas.get(cancha, {})
+        
+        canchas_estado[cancha] = {
+            'estado': 'disponible',
             'reservado_por': None,
-            'imagen': configuraciones_canchas.get(f'cancha{i}', {}).get('imagen_actual', f'imagen_cancha{i}.png')
-        } 
-        for i in range(1, 7)
-    }
+            'imagen': config.get('imagen_actual', 'imagen_cancha_normal.png')
+        }
     
-    # Actualizar estado según reservas existentes
+    # Marcar canchas reservadas
     for reserva in reservas:
         if reserva.cancha in canchas_estado:
             canchas_estado[reserva.cancha]['estado'] = 'reservado'
             canchas_estado[reserva.cancha]['reservado_por'] = reserva.reservado_por
     
-    return render_template('canchass.html', 
-                         day=session.get('day'), 
-                         time=selected_time, 
+    return render_template('canchass.html',
+                         day=session.get('day'),
+                         time=selected_time,
                          canchas_estado=canchas_estado,
                          configuraciones_canchas=configuraciones_canchas,
                          puede_reservar=puede_reservar)

@@ -5,7 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cambiar Imágenes de Canchas</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='admin_cambiar_imagen.css') }}">
-    
+    <style>
+        .time-selectors {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .time-selector {
+            display: flex;
+            flex-direction: column;
+        }
+        .time-selector label {
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+    </style>
 </head>
 <body>
     <header>
@@ -19,7 +33,7 @@
 
     <div class="container">
         <h2>Cambiar Imagen de Cancha</h2>
-        
+
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
@@ -27,9 +41,10 @@
                 {% endfor %}
             {% endif %}
         {% endwith %}
-        
+
         <div class="cancha-form">
             <form method="POST" action="{{ url_for('admin_cambiar_imagen') }}">
+                <!-- Selección de cancha -->
                 <div class="form-group">
                     <label for="cancha">Seleccione la cancha:</label>
                     <select id="cancha" name="cancha" required>
@@ -39,7 +54,8 @@
                         {% endfor %}
                     </select>
                 </div>
-                
+
+                <!-- Selección de imagen -->
                 <div class="form-group">
                     <label for="imagen">Seleccione la imagen:</label>
                     <select id="imagen" name="imagen" required>
@@ -53,28 +69,60 @@
                         <img id="preview-img" class="preview-img" src="" style="display: none;">
                     </div>
                 </div>
-                
+
+                <!-- Día aplicable -->
+                <div class="form-group">
+                    <label for="dia_aplicable">Seleccione el día:</label>
+                    <select id="dia_aplicable" name="dia_aplicable" required>
+                        <option value="">-- Seleccione día --</option>
+                        <option value="hoy">Hoy ({{ fecha_hoy }})</option>
+                        <option value="mañana">Mañana ({{ fecha_manana }})</option>
+                        <option value="ambas">Ambos días</option>
+                    </select>
+                </div>
+
+                <!-- Horario -->
+                <div class="form-group">
+                    <label>Horario de aplicación:</label>
+                    <div class="time-selectors">
+                        <div class="time-selector">
+                            <label for="hora_inicio">Hora de inicio:</label>
+                            <input type="time" id="hora_inicio" name="hora_inicio" required>
+                        </div>
+                        <div class="time-selector">
+                            <label for="hora_fin">Hora de fin:</label>
+                            <input type="time" id="hora_fin" name="hora_fin" required>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botón único -->
                 <button type="submit">Hacer Cambio</button>
             </form>
         </div>
-        
+
+        <!-- Configuraciones actuales -->
         <div class="configuraciones">
             <h3>Configuraciones Actuales</h3>
+            <div class="config-header">
+                <span class="header-cancha">Cancha</span>
+                <span class="header-imagen">Imagen</span>
+                <span class="header-fecha">Fecha</span>
+                <span class="header-usuario">Cambiado por</span>
+                <span class="header-acciones">Acciones</span>
+            </div>
+
             {% for config in configuraciones %}
                 <div class="config-item">
-                    <div class="config-info">
-                        <strong>{{ config.cancha_numero|upper }}</strong><br>
-                        Imagen actual: {{ config.imagen_actual }}<br>  
-                        Último cambio: {{ config.fecha_cambio.strftime('%d/%m/%Y %H:%M') }}<br>
-                        Cambiado por: {{ config.cambiado_por }}
-                    </div>
-                    <div class="config-actions">
-                        {% if config.imagen_actual != "imagen_cancha_normal.png" %}
-                            <form method="POST" action="{{ url_for('restablecer_imagen', config_id=config.id) }}" style="margin-top: 10px;">
-                                <button type="submit" style="background-color: #f44336;">Restablecer a Normal</button>
-                            </form>
-                        {% endif %}
-                    </div>
+                    <span class="item-cancha">{{ config.cancha_numero|upper }}</span>
+                    <span class="item-imagen">{{ config.imagen_actual }}</span>
+                    <span class="item-fecha">{{ config.fecha_especifica }}</span>
+                    <span class="item-usuario">{{ config.cambiado_por }}</span>
+                    <span class="item-acciones">
+                        <form method="POST" action="{{ url_for('restablecer_imagen', config_id=config.id) }}">
+                            <button type="submit" class="btn-restablecer">Restablecer</button>
+                        </form>
+                    </span>
                 </div>
             {% endfor %}
         </div>
@@ -82,7 +130,7 @@
 
     <script>
         // Mostrar vista previa de la imagen seleccionada
-        document.getElementById('imagen').addEventListener('change', function() {
+        document.getElementById('imagen').addEventListener('change', function () {
             const previewImg = document.getElementById('preview-img');
             if (this.value) {
                 previewImg.src = "{{ url_for('static', filename='img/') }}" + this.value;
@@ -90,6 +138,12 @@
             } else {
                 previewImg.style.display = 'none';
             }
+        });
+
+        // Establecer horas por defecto
+        document.addEventListener('DOMContentLoaded', function () {
+            document.getElementById('hora_inicio').value = '15:00';
+            document.getElementById('hora_fin').value = '15:30';
         });
     </script>
 </body>
