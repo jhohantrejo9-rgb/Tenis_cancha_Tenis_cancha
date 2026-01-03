@@ -167,6 +167,11 @@ def bienvenida():
     nombre = session.get('nombre')
     return render_template('bienvenida.html', nombre=nombre)
 
+#esto es para redireccionar a la hoja de botones inicio
+@app.route("/botones_inicio")
+def botones_inicio():
+    return render_template('botones_inicio.html')
+
 @app.route('/verificar_contraseña', methods=['POST'])
 def verificar_contraseña():
     cedula = request.form['cedula']
@@ -179,7 +184,7 @@ def verificar_contraseña():
         session['cedula'] = usuario.cedula
         flash(f'Bienvenido, {usuario.nombre}!', 'success')
         if usuario.rol == 'admin':
-            return redirect(url_for('admin'))
+            return redirect(url_for('botones_inicio'))
         return redirect(url_for('bienvenida'))
     
     return render_template('index.html', notificacion='incorrecto')
