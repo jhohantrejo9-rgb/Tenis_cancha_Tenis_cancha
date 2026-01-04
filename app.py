@@ -400,11 +400,11 @@ def admin():
                     db.session.add(nuevo_usuario)
                     db.session.commit()
                     
-                    msg = Message("Credenciales de acceso - Club Colombia", recipients=[nuevo_correo])
+                    msg = Message("Credenciales de acceso - Club Tennnis", recipients=[nuevo_correo])
                     msg.body = f"""
                     Estimado/a  {nuevo_nombre},
 
-                    ¡Nos complace confirmar que tu registro en Club Colombia se ha completado con éxito! Bienvenido/a a nuestra comunidad.
+                    ¡Nos complace confirmar que tu registro en Club Tennis se ha completado con éxito! Bienvenido/a a nuestra comunidad.
                     Estamos encantados de tenerte a bordo y esperamos que disfrutes de todas las ventajas y experiencias 
                     que nuestro club tiene para ofrecer.A continuación, encontrarás tus datos de inicio de sesión:
 
@@ -412,21 +412,21 @@ def admin():
                     Contraseña: {nueva_contraseña}
 
                     link de la aplicacion:
-                    https://reservas-club-colombia-1s11.onrender.com
+                    https://tenis-cancha-tenis-cancha-2.onrender.com
 
                     Recuerda guardar esta información en un lugar seguro para acceder a tu cuenta en cualquier momento.
 
-                    En el Club Colombia, nos esforzamos por brindar a nuestros miembros una experiencia excepcional en cada visita. 
+                    En el Club Tennis, nos esforzamos por brindar a nuestros miembros una experiencia excepcional en cada visita. 
                     Si tienes alguna pregunta sobre nuestras canchas, torneos, horarios o cualquier otra consulta, no dudes en ponerte
                     en contacto con nuestro equipo de atención al cliente. Estamos disponibles para ayudarte en nuestras instalaciones, 
                     por teléfono o por correo electrónico a clubcolombiapasto@gmail.com.
 
                     Una vez más, gracias por unirte a nosotros.
 
-                    ¡Bienvenido/a a Club Colombia!
+                    ¡Bienvenido/a a Club Tennis!
 
                     Atentamente,
-                    Club Colombia
+                    Club Tennis
                     """
                     try:
                         mail.send(msg)
@@ -464,11 +464,11 @@ def admin():
                     db.session.add(nuevo_administrador)
                     db.session.commit()
                     
-                    msg = Message("Credenciales de acceso - Club Colombia (Administrador)", recipients=[admin_correo])
+                    msg = Message("Credenciales de acceso - Club Tennis (Administrador)", recipients=[admin_correo])
                     msg.body = f"""
                     Estimado/a  {nuevo_admin}, 
 
-                    ¡Nos complace confirmar que tu registro en el Club Colombia se ha completado con éxito! Bienvenido/a a nuestra comunidad.
+                    ¡Nos complace confirmar que tu registro en el Club Tennis se ha completado con éxito! Bienvenido/a a nuestra comunidad.
                     Estamos encantados de tenerte a bordo y esperamos que disfrutes de todas las ventajas y experiencias que nuestro club 
                     tiene para ofrecer.
 
@@ -480,17 +480,17 @@ def admin():
 
                     Recuerda guardar esta información en un lugar seguro para acceder a tu cuenta en cualquier momento.
 
-                    En el Club Colombia, nos esforzamos por brindar a nuestros miembros una experiencia excepcional en cada visita. 
+                    En el Club Tennis, nos esforzamos por brindar a nuestros miembros una experiencia excepcional en cada visita. 
                     Si tienes alguna pregunta sobre nuestras canchas, torneos, horarios o cualquier otra consulta, no dudes en ponerte 
                     en contacto con nuestro equipo de atención al cliente. Estamos disponibles para ayudarte en nuestras instalaciones, 
                     por teléfono o por correo electrónico a clubcolombiapasto@gmail.com.
 
                     Una vez más, gracias por unirte a nosotros.
 
-                    ¡Bienvenido/a a Club Colombia!
+                    ¡Bienvenido/a a Club Tennis!
 
                     Atentamente,
-                    Club Colombia
+                    Club Tennis
                     """
                     try:
                         mail.send(msg)
@@ -974,7 +974,7 @@ def cancelar_reserva_admin(reserva_id):
                 db.session.commit()
                 
                 try:
-                    msg = Message("Reserva Cancelada - Club Colombia", 
+                    msg = Message("Reserva Cancelada - Club Tennis", 
                                  recipients=[usuario_reserva.correo])
                     msg.body = f"""
                     Estimado/a {usuario_reserva.nombre},
@@ -988,7 +988,7 @@ def cancelar_reserva_admin(reserva_id):
                     Si tienes alguna pregunta, por favor contáctanos.
                     
                     Atentamente,
-                    Club Colombia
+                    Club Tennis
                     """
                     mail.send(msg)
                     flash(f'Reserva de {reserva.reservado_por} cancelada correctamente y notificación enviada.', 'success')
@@ -1034,25 +1034,25 @@ def procesar_recuperacion():
         db.session.commit()
         
         # Enviar correo con la nueva contraseña
-        msg = Message("Recuperación de Contraseña - Club Colombia", 
+        msg = Message("Recuperación de Contraseña - Club Tennis", 
                      recipients=[usuario.correo])
         msg.body = f"""
         Estimado/a {usuario.nombre},
 
-        Hemos generado una nueva contraseña para tu cuenta en el Club Colombia:
+        Hemos generado una nueva contraseña para tu cuenta en el Club Tennis
 
         Cédula: {usuario.cedula}
         Nueva contraseña: {nueva_contraseña}
 
         link de la aplicacion:
-        https://reservas-club-colombia-1s11.onrender.com
+        https://tenis-cancha-tenis-cancha-2.onrender.com
 
         Esta será tu contraseña permanente hasta que solicites otro cambio a través del sistema de recuperación.
 
         Si no solicitaste este cambio, por favor contacta inmediatamente al administrador del sistema.
 
         Atentamente,
-        Club Colombia
+        Club Tennis
         """
         mail.send(msg)
         
