@@ -197,46 +197,55 @@ def hoy_mañana():
 def horas():
     if 'nombre' not in session:
         return redirect(url_for('index'))
-
+    
     selected_day = request.args.get('day')
     if selected_day:
         session['day'] = selected_day
-        ahora = datetime.now(TIMEZONE)
+        hoy = datetime.now()
         dias_semana_espanol = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-
-        # Lógica infalible para cambio a medianoche
-        fecha_hoy = ahora.date()  # Siempre día actual
-        fecha_manana = ahora.date() + timedelta(days=1)  # Siempre día siguiente
-
-        # Notificación de cambio de día (opcional)
-        if ahora.hour == 0 and ahora.minute < 1:  # Primera minuto después de medianoche
-            flash("¡Se ha actualizado el día de reservas!", "info")
-
+        
         if selected_day == 'HOY':
-            fecha_str = fecha_hoy.strftime('%d/%m/%Y')
+            fecha_str = hoy.strftime('%d/%m/%Y')
             session['date'] = fecha_str
-            session['weekday'] = dias_semana_espanol[fecha_hoy.weekday()]
+            session['weekday'] = dias_semana_espanol[hoy.weekday()]
         elif selected_day == 'MAÑANA':
-            fecha_str = fecha_manana.strftime('%d/%m/%Y')
+            manana = hoy + timedelta(days=1)
+            fecha_str = manana.strftime('%d/%m/%Y')
             session['date'] = fecha_str
-            session['weekday'] = dias_semana_espanol[fecha_manana.weekday()]
-
-        # Verificación de reservas existentes
+            session['weekday'] = dias_semana_espanol[manana.weekday()]
+        
+        # Verificar reservas existentes del usuario para este día
         usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
         if usuario:
-            reserva_existente = Reserva.query.filter_by(
+            # Obtener TODAS las reservas del usuario para este día
+            reservas_existentes = Reserva.query.filter_by(
                 usuario_id=usuario.id,
                 fecha=fecha_str
-            ).first()
+            ).all()
             
-            if reserva_existente: 
-                session['tiene_reserva'] = True
-                flash(f'Ya tienes una reserva para {selected_day.lower()} ({reserva_existente.cancha} a las {reserva_existente.hora})', 'info')
-            else:
-                session['tiene_reserva'] = False
-
+            # Clasificar reservas por turno
+            reservas_manana = []
+            reservas_tarde = []
+            
+            for reserva in reservas_existentes:
+                hora_reserva = hora_a_minutos(reserva.hora)
+                # Mañana: 6:00 (360 min) hasta antes de 12:00 (720 min)
+                if 360 <= hora_reserva < 720:
+                    reservas_manana.append(reserva)
+                # Tarde: 12:00 (720 min) en adelante
+                elif hora_reserva >= 720:
+                    reservas_tarde.append(reserva)
+            
+            # Guardar en sesión para usar en /canchas
+            session['reservas_manana'] = len(reservas_manana)
+            session['reservas_tarde'] = len(reservas_tarde)
+            
+            # Calcular límite total (solo para mensaje de información)
+            total_reservas = len(reservas_existentes)
+            if total_reservas >= 2:
+                flash(f'Ya tienes {total_reservas} reservas para {selected_day.lower()}. El límite es 1 por turno (mañana y tarde).', 'info')
+    
     return render_template('horas.html')
-
 
 @app.route('/canchas', methods=['GET'])
 def canchas():
@@ -248,12 +257,32 @@ def canchas():
             flash('Formato de hora inválido', 'error')
             return redirect(url_for('horas'))
     
-    puede_reservar = not session.get('tiene_reserva', False)
     fecha_actual = session.get('date')
     hora_actual = session.get('time', '00:00')  # Hora seleccionada por el usuario
     
     # Convertir a minutos para comparación
     hora_actual_min = hora_a_minutos(hora_actual)
+    
+    # Determinar el turno actual y si puede reservar
+    puede_reservar = False
+    turno_actual = ""
+    es_manana = False
+    es_tarde = False
+    
+    # Verificar en qué turno está la hora seleccionada
+    if 360 <= hora_actual_min < 720:  # 6:00 AM a 11:59 AM
+        es_manana = True
+        turno_actual = "mañana"
+        # Verificar si ya tiene reserva en la mañana
+        tiene_reserva_manana = session.get('reservas_manana', 0)
+        puede_reservar = tiene_reserva_manana == 0
+        
+    elif hora_actual_min >= 720:  # 12:00 PM en adelante
+        es_tarde = True
+        turno_actual = "tarde"
+        # Verificar si ya tiene reserva en la tarde
+        tiene_reserva_tarde = session.get('reservas_tarde', 0)
+        puede_reservar = tiene_reserva_tarde ==0
     
     # Obtener TODAS las configuraciones para la fecha actual
     configuraciones_db = ConfiguracionCancha.query.filter(
@@ -303,7 +332,10 @@ def canchas():
                          time=selected_time,
                          canchas_estado=canchas_estado,
                          configuraciones_canchas=configuraciones_canchas,
-                         puede_reservar=puede_reservar)
+                         puede_reservar=puede_reservar,
+                         turno_actual=turno_actual,
+                         es_manana=es_manana,
+                         es_tarde=es_tarde)
 
 @app.route('/recibo', methods=['GET'])
 def recibo():
@@ -323,13 +355,48 @@ def finalizar_reserva():
     if 'nombre' not in session:
         return redirect(url_for('bienvenida'))
     
-    # Verificar si ya tiene reserva para este día
     usuario = Usuario.query.filter_by(nombre=session['nombre']).first()
     fecha = session.get('date')
-    reservas_existentes = Reserva.query.filter_by(
+    cancha = session.get('court')
+    hora = session.get('time')
+
+    # ❌ NO BLOQUEAR POR DÍA (se maneja por turnos)
+    # reservas_existentes = Reserva.query.filter_by(
+    #     usuario_id=usuario.id,
+    #     fecha=fecha
+    # ).count()
+    #
+    # if reservas_existentes >= 2:
+    #     flash('Ya has alcanzado el límite de 2 reservas por día.', 'error')
+    #     return redirect(url_for('bienvenida'))
+
+    # Verificar si la cancha ya está reservada en esa hora
+    if Reserva.query.filter_by(cancha=cancha, fecha=fecha, hora=hora).first():
+        flash('Esa cancha ya está reservada.', 'error')
+        return redirect(url_for('bienvenida'))
+
+    # Crear reserva
+    nueva_reserva = Reserva(
         usuario_id=usuario.id,
-        fecha=fecha
-    ).count()
+        cancha=cancha,
+        fecha=fecha,
+        hora=hora,
+        reservado_por=usuario.nombre
+    )
+
+    db.session.add(nueva_reserva)
+    db.session.commit()
+
+    # 🔄 ACTUALIZAR CONTADOR POR TURNO (CLAVE)
+    hora_min = hora_a_minutos(hora)
+
+    if 360 <= hora_min < 720:  # mañana
+        session['reservas_manana'] = session.get('reservas_manana', 0) + 1
+    elif hora_min >= 720:     # tarde
+        session['reservas_tarde'] = session.get('reservas_tarde', 0) + 1
+
+    flash('Reserva realizada con éxito!', 'success')
+    return redirect(url_for('bienvenida'))
     
     
     #este codigo es para que hagan una reserva por dia 

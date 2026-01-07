@@ -64,8 +64,12 @@
         </section>
 
         {% if not puede_reservar %}
-        <div>
-            <p>⚠ Ya ha completado su única reserva para este día</p>
+        <div class="mensaje-limite">
+            {% if es_manana %}
+                <p>⚠ Ya tienes una reserva en el turno de la MAÑANA </p>
+            {% elif es_tarde %}
+                <p>⚠ Ya tienes una reserva en el turno de la TARDE </p>
+            {% endif %}
         </div>
         {% endif %}
     </center>
