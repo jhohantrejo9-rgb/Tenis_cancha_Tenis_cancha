@@ -19,7 +19,8 @@ app.secret_key = 'your_secret_key'
 TIMEZONE = pytz.timezone('America/Bogota')
 # Configuración de la base de datos
 # Configuración de la base de datos PostgreSQL (usa TU URL real de Render)
-app.config['SQLALCHEMY_DATABASE_URI'] = "postgresql://tenis_bd_nueva_rzgj_user:UJNmREFLcMMPYB1CYuqe1FAdN3jhBY8Q@dpg-d585s7p5pdvs738k4c4g-a.virginia-postgres.render.com/tenis_bd_nueva_rzgj?sslmode=require"
+                                       
+app.config['SQLALCHEMY_DATABASE_URI'] = "postgresql://tenis_bd_nueva_wbjf_user:oeedY4afHltIARut5CMmTuyjn4Mr2cn0@dpg-d5i0r8qdbo4c73ea4hig-a.virginia-postgres.render.com/tenis_bd_nueva_wbjf?sslmode=require"
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
     'connect_args': {
