@@ -70,6 +70,8 @@ class ConfiguracionCancha(db.Model):
     cambiado_por = db.Column(db.String(100), nullable=False)
     dia_aplicable = db.Column(db.String(10), nullable=False, default="ambas")
     fecha_especifica = db.Column(db.String(20))
+    fecha_inicio_mantenimiento = db.Column(db.String(20))  # Nueva columna
+    fecha_fin_mantenimiento = db.Column(db.String(20))    # Nueva columna
     hora_inicio = db.Column(db.String(8))  # Formato HH:MM
     hora_fin = db.Column(db.String(8))    # Formato HH:MM
 
@@ -1154,68 +1156,205 @@ def admin_cambiar_imagen():
     ahora = datetime.now(pytz.timezone('America/Bogota'))
     fecha_hoy = ahora.strftime('%d/%m/%Y')
     fecha_manana = (ahora + timedelta(days=1)).strftime('%d/%m/%Y')
+    hoy_iso = ahora.strftime('%Y-%m-%d')
     
     if request.method == 'POST':
         cancha_seleccionada = request.form['cancha']
         nueva_imagen = request.form['imagen']
-        dia_aplicable = request.form['dia_aplicable']
         hora_inicio = request.form.get('hora_inicio', '00:00')
         hora_fin = request.form.get('hora_fin', '23:59')
+        tipo_config = request.form.get('tipo_config', 'normal')
         
         # Validar horas
         if not re.match(r'^\d{1,2}:\d{2}$', hora_inicio) or not re.match(r'^\d{1,2}:\d{2}$', hora_fin):
             flash('Formato de hora inválido. Use HH:MM', 'error')
             return redirect(url_for('admin_cambiar_imagen'))
         
-        # Eliminar configuraciones existentes para esta cancha en los días seleccionados
-        if dia_aplicable == 'ambas':
-            ConfiguracionCancha.query.filter(
-                ConfiguracionCancha.cancha_numero == cancha_seleccionada,
-                ConfiguracionCancha.fecha_especifica.in_([fecha_hoy, fecha_manana])
-            ).delete()
+        if nueva_imagen == 'mantenimiento.png':
+            # Procesar mantenimiento
+            fecha_inicio_mantenimiento = request.form.get('fecha_inicio_mantenimiento')
+            fecha_fin_mantenimiento = request.form.get('fecha_fin_mantenimiento')
             
-            for fecha in [fecha_hoy, fecha_manana]:
+            # Validar fechas de mantenimiento
+            if not fecha_inicio_mantenimiento or not fecha_fin_mantenimiento:
+                flash('Para mantenimiento debe especificar las fechas de inicio y fin', 'error')
+                return redirect(url_for('admin_cambiar_imagen'))
+            
+            try:
+                # Convertir fechas de formato YYYY-MM-DD a DD/MM/YYYY
+                fecha_inicio_obj = datetime.strptime(fecha_inicio_mantenimiento, '%Y-%m-%d')
+                fecha_fin_obj = datetime.strptime(fecha_fin_mantenimiento, '%Y-%m-%d')
+                
+                # Verificar que la fecha de fin no sea menor a la de inicio
+                if fecha_fin_obj < fecha_inicio_obj:
+                    flash('La fecha de fin no puede ser anterior a la fecha de inicio', 'error')
+                    return redirect(url_for('admin_cambiar_imagen'))
+                
+                # Convertir a string en formato DD/MM/YYYY
+                fecha_inicio_str = fecha_inicio_obj.strftime('%d/%m/%Y')
+                fecha_fin_str = fecha_fin_obj.strftime('%d/%m/%Y')
+                
+                # Eliminar configuraciones existentes para esta cancha en el rango de fechas
+                # Primero obtenemos todas las configuraciones para esta cancha
+                configs_existentes = ConfiguracionCancha.query.filter_by(
+                    cancha_numero=cancha_seleccionada
+                ).all()
+                
+                # Eliminamos las que están dentro del rango
+                for config in configs_existentes:
+                    try:
+                        config_date = datetime.strptime(config.fecha_especifica, '%d/%m/%Y')
+                        if fecha_inicio_obj <= config_date <= fecha_fin_obj:
+                            db.session.delete(config)
+                    except:
+                        continue
+                
+                # Crear configuraciones para cada día del rango
+                current_date = fecha_inicio_obj
+                while current_date <= fecha_fin_obj:
+                    fecha_str = current_date.strftime('%d/%m/%Y')
+                    
+                    nueva_config = ConfiguracionCancha(
+                        cancha_numero=cancha_seleccionada,
+                        imagen_actual=nueva_imagen,
+                        cambiado_por=usuario_actual.nombre,
+                        dia_aplicable='mantenimiento',
+                        fecha_especifica=fecha_str,
+                        fecha_inicio_mantenimiento=fecha_inicio_str,
+                        fecha_fin_mantenimiento=fecha_fin_str,
+                        hora_inicio=hora_inicio,
+                        hora_fin=hora_fin
+                    )
+                    db.session.add(nueva_config)
+                    current_date += timedelta(days=1)
+                
+                db.session.commit()
+                flash(f'Cancha {cancha_seleccionada} en mantenimiento desde {fecha_inicio_str} hasta {fecha_fin_str}', 'success')
+                
+            except ValueError as e:
+                flash(f'Error en el formato de fechas: {str(e)}', 'error')
+                return redirect(url_for('admin_cambiar_imagen'))
+                
+        else:
+            # Procesar imágenes normales (lluvia, torneo, normal)
+            dia_aplicable = request.form.get('dia_aplicable')
+            
+            if not dia_aplicable:
+                flash('Por favor seleccione el día aplicable', 'error')
+                return redirect(url_for('admin_cambiar_imagen'))
+            
+            # Eliminar configuraciones existentes para esta cancha en los días seleccionados
+            if dia_aplicable == 'ambas':
+                ConfiguracionCancha.query.filter(
+                    ConfiguracionCancha.cancha_numero == cancha_seleccionada,
+                    ConfiguracionCancha.fecha_especifica.in_([fecha_hoy, fecha_manana])
+                ).delete()
+                
+                for fecha in [fecha_hoy, fecha_manana]:
+                    nueva_config = ConfiguracionCancha(
+                        cancha_numero=cancha_seleccionada,
+                        imagen_actual=nueva_imagen,
+                        cambiado_por=usuario_actual.nombre,
+                        dia_aplicable=dia_aplicable,
+                        fecha_especifica=fecha,
+                        fecha_inicio_mantenimiento=None,
+                        fecha_fin_mantenimiento=None,
+                        hora_inicio=hora_inicio,
+                        hora_fin=hora_fin
+                    )
+                    db.session.add(nueva_config)
+            else:
+                fecha = fecha_hoy if dia_aplicable == 'hoy' else fecha_manana
+                ConfiguracionCancha.query.filter(
+                    ConfiguracionCancha.cancha_numero == cancha_seleccionada,
+                    ConfiguracionCancha.fecha_especifica == fecha
+                ).delete()
+                
                 nueva_config = ConfiguracionCancha(
                     cancha_numero=cancha_seleccionada,
                     imagen_actual=nueva_imagen,
                     cambiado_por=usuario_actual.nombre,
                     dia_aplicable=dia_aplicable,
                     fecha_especifica=fecha,
+                    fecha_inicio_mantenimiento=None,
+                    fecha_fin_mantenimiento=None,
                     hora_inicio=hora_inicio,
                     hora_fin=hora_fin
                 )
                 db.session.add(nueva_config)
-        else:
-            fecha = fecha_hoy if dia_aplicable == 'hoy' else fecha_manana
-            ConfiguracionCancha.query.filter(
-                ConfiguracionCancha.cancha_numero == cancha_seleccionada,
-                ConfiguracionCancha.fecha_especifica == fecha
-            ).delete()
             
-            nueva_config = ConfiguracionCancha(
-                cancha_numero=cancha_seleccionada,
-                imagen_actual=nueva_imagen,
-                cambiado_por=usuario_actual.nombre,
-                dia_aplicable=dia_aplicable,
-                fecha_especifica=fecha,
-                hora_inicio=hora_inicio,
-                hora_fin=hora_fin
-            )
-            db.session.add(nueva_config)
+            db.session.commit()
+            flash(f'Imagen de {cancha_seleccionada} cambiada a {nueva_imagen} para {dia_aplicable} entre {hora_inicio} y {hora_fin}', 'success')
         
-        db.session.commit()
-        flash(f'Imagen de {cancha_seleccionada} cambiada a {nueva_imagen} para {dia_aplicable} entre {hora_inicio} y {hora_fin}', 'success')
         return redirect(url_for('admin_cambiar_imagen'))
     
-    # Obtener configuraciones actuales
+    # Obtener configuraciones actuales para hoy y mañana
     configuraciones = ConfiguracionCancha.query.filter(
         ConfiguracionCancha.fecha_especifica.in_([fecha_hoy, fecha_manana])
     ).order_by(ConfiguracionCancha.cancha_numero, ConfiguracionCancha.fecha_especifica).all()
     
+    # Obtener mantenimientos activos (sin duplicados)
+    # Primero obtenemos todas las configuraciones con fecha_inicio_mantenimiento
+    todas_mantenimientos = ConfiguracionCancha.query.filter(
+        ConfiguracionCancha.fecha_inicio_mantenimiento.isnot(None)
+    ).all()
+    
+    # Crear un diccionario para agrupar por cancha y rango de fechas
+    mantenimientos_dict = {}
+    for mantenimiento in todas_mantenimientos:
+        if mantenimiento.fecha_inicio_mantenimiento and mantenimiento.fecha_fin_mantenimiento:
+            key = f"{mantenimiento.cancha_numero}_{mantenimiento.fecha_inicio_mantenimiento}_{mantenimiento.fecha_fin_mantenimiento}"
+            if key not in mantenimientos_dict:
+                mantenimientos_dict[key] = {
+                    'id': mantenimiento.id,
+                    'cancha_numero': mantenimiento.cancha_numero,
+                    'fecha_inicio_mantenimiento': mantenimiento.fecha_inicio_mantenimiento,
+                    'fecha_fin_mantenimiento': mantenimiento.fecha_fin_mantenimiento,
+                    'hora_inicio': mantenimiento.hora_inicio,
+                    'hora_fin': mantenimiento.hora_fin
+                }
+    
+    mantenimientos_activos = list(mantenimientos_dict.values())
+    
     return render_template('admin_cambiar_imagen.html', 
                          configuraciones=configuraciones,
+                         mantenimientos_activos=mantenimientos_activos,
                          fecha_hoy=fecha_hoy,
-                         fecha_manana=fecha_manana)
+                         fecha_manana=fecha_manana,
+                         hoy_iso=hoy_iso)
+
+
+@app.route('/cancelar_mantenimiento/<int:mantenimiento_id>', methods=['POST'])
+def cancelar_mantenimiento(mantenimiento_id):
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    # Encontrar la configuración principal del mantenimiento
+    config_principal = ConfiguracionCancha.query.get(mantenimiento_id)
+    
+    if config_principal:
+        # Obtener todas las configuraciones del mismo mantenimiento
+        mantenimientos_a_eliminar = ConfiguracionCancha.query.filter(
+            ConfiguracionCancha.cancha_numero == config_principal.cancha_numero,
+            ConfiguracionCancha.fecha_inicio_mantenimiento == config_principal.fecha_inicio_mantenimiento,
+            ConfiguracionCancha.fecha_fin_mantenimiento == config_principal.fecha_fin_mantenimiento
+        ).all()
+        
+        # Contar cuántas eliminamos
+        cantidad_eliminada = len(mantenimientos_a_eliminar)
+        
+        # Eliminar todas las configuraciones de este mantenimiento
+        for config in mantenimientos_a_eliminar:
+            db.session.delete(config)
+        
+        db.session.commit()
+        flash(f'Mantenimiento de {config_principal.cancha_numero} cancelado ({cantidad_eliminada} días eliminados)', 'success')
+    
+    return redirect(url_for('admin_cambiar_imagen'))
 
 @app.route('/restablecer_imagen/<int:config_id>', methods=['POST'])
 def restablecer_imagen(config_id):
