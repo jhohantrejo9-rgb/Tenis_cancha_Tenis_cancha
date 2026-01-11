@@ -69,7 +69,7 @@ class ConfiguracionCancha(db.Model):
     imagen_actual = db.Column(db.String(50), nullable=False, default="imagen_cancha_normal.png")
     fecha_cambio = db.Column(db.DateTime, default=datetime.utcnow)
     cambiado_por = db.Column(db.String(100), nullable=False)
-    dia_aplicable = db.Column(db.String(10), nullable=False, default="ambas")
+    dia_aplicable = db.Column(db.String(30), nullable=False, default="ambas")
     fecha_especifica = db.Column(db.String(20))
     fecha_inicio_mantenimiento = db.Column(db.String(20))  # Nueva columna
     fecha_fin_mantenimiento = db.Column(db.String(20))    # Nueva columna
