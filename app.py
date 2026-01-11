@@ -481,7 +481,7 @@ def admin():
                     Contraseña: {nueva_contraseña}
 
                     link de la aplicacion:
-                    https://tenis-cancha-tenis-cancha-2.onrender.com
+                    https://tenis-cancha-tenis-cancha-5.onrender.com
 
                     Recuerda guardar esta información en un lugar seguro para acceder a tu cuenta en cualquier momento.
 
@@ -546,6 +546,9 @@ def admin():
 
                     Cédula: {admin_cedula}
                     Contraseña: {nueva_contraseña}
+
+                    LINK APP WEB :
+                    https://tenis-cancha-tenis-cancha-5.onrender.com
 
                     Recuerda guardar esta información en un lugar seguro para acceder a tu cuenta en cualquier momento.
 
@@ -880,7 +883,7 @@ def reserva_admin():
             
             # Enviar correo de confirmación
             try:
-                msg = Message("Reserva realizada - Club Colombia", 
+                msg = Message("Reserva realizada - Club Tenniss", 
                              recipients=[socio.correo])
                 msg.body = f"""
                 Estimado/a {socio.nombre},
@@ -897,10 +900,10 @@ def reserva_admin():
                 ¡Te esperamos en el club!
 
                 link de la aplicacion:
-                https://reservas-club-colombia-1s11.onrender.com
+                https://tenis-cancha-tenis-cancha-5.onrender.com
 
                 Atentamente,
-                Club Colombia
+                Club Tennis
                 """
                 mail.send(msg)
                 flash(f'Se envió notificación por correo a {socio.correo}', 'info')
@@ -1114,7 +1117,7 @@ def procesar_recuperacion():
         Nueva contraseña: {nueva_contraseña}
 
         link de la aplicacion:
-        https://tenis-cancha-tenis-cancha-2.onrender.com
+        https://tenis-cancha-tenis-cancha-5.onrender.com
 
         Esta será tu contraseña permanente hasta que solicites otro cambio a través del sistema de recuperación.
 
