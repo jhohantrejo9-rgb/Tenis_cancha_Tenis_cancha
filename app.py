@@ -1173,6 +1173,14 @@ def admin_cambiar_imagen():
             flash('Formato de hora inválido. Use HH:MM', 'error')
             return redirect(url_for('admin_cambiar_imagen'))
         
+        # Convertir horas a minutos para comparación
+        def hora_a_minutos(hora_str):
+            h, m = map(int, hora_str.split(':'))
+            return h * 60 + m
+        
+        hora_inicio_min = hora_a_minutos(hora_inicio)
+        hora_fin_min = hora_a_minutos(hora_fin)
+        
         if nueva_imagen == 'mantenimiento.png':
             # Procesar mantenimiento
             fecha_inicio_mantenimiento = request.form.get('fecha_inicio_mantenimiento')
@@ -1197,18 +1205,25 @@ def admin_cambiar_imagen():
                 fecha_inicio_str = fecha_inicio_obj.strftime('%d/%m/%Y')
                 fecha_fin_str = fecha_fin_obj.strftime('%d/%m/%Y')
                 
-                # Eliminar configuraciones existentes para esta cancha en el rango de fechas
-                # Primero obtenemos todas las configuraciones para esta cancha
-                configs_existentes = ConfiguracionCancha.query.filter_by(
-                    cancha_numero=cancha_seleccionada
+                # Eliminar configuraciones existentes para esta cancha en el rango de fechas que se superpongan con el horario
+                # Primero obtenemos todas las configuraciones para esta cancha en el rango de fechas
+                configs_existentes = ConfiguracionCancha.query.filter(
+                    ConfiguracionCancha.cancha_numero == cancha_seleccionada
                 ).all()
                 
-                # Eliminamos las que están dentro del rango
+                # Eliminamos solo las que se superpongan en fecha y horario
                 for config in configs_existentes:
                     try:
+                        # Verificar si la configuración está en el rango de fechas de mantenimiento
                         config_date = datetime.strptime(config.fecha_especifica, '%d/%m/%Y')
                         if fecha_inicio_obj <= config_date <= fecha_fin_obj:
-                            db.session.delete(config)
+                            # Verificar si hay superposición de horarios
+                            config_hora_inicio_min = hora_a_minutos(config.hora_inicio) if config.hora_inicio else 0
+                            config_hora_fin_min = hora_a_minutos(config.hora_fin) if config.hora_fin else 23*60+59
+                            
+                            # Si hay superposición de horarios, eliminar la configuración existente
+                            if not (hora_fin_min <= config_hora_inicio_min or hora_inicio_min >= config_hora_fin_min):
+                                db.session.delete(config)
                     except:
                         continue
                 
@@ -1246,33 +1261,34 @@ def admin_cambiar_imagen():
                 flash('Por favor seleccione el día aplicable', 'error')
                 return redirect(url_for('admin_cambiar_imagen'))
             
-            # Eliminar configuraciones existentes para esta cancha en los días seleccionados
+            # Determinar las fechas a las que se aplicará el cambio
+            fechas_a_aplicar = []
             if dia_aplicable == 'ambas':
-                ConfiguracionCancha.query.filter(
-                    ConfiguracionCancha.cancha_numero == cancha_seleccionada,
-                    ConfiguracionCancha.fecha_especifica.in_([fecha_hoy, fecha_manana])
-                ).delete()
-                
-                for fecha in [fecha_hoy, fecha_manana]:
-                    nueva_config = ConfiguracionCancha(
-                        cancha_numero=cancha_seleccionada,
-                        imagen_actual=nueva_imagen,
-                        cambiado_por=usuario_actual.nombre,
-                        dia_aplicable=dia_aplicable,
-                        fecha_especifica=fecha,
-                        fecha_inicio_mantenimiento=None,
-                        fecha_fin_mantenimiento=None,
-                        hora_inicio=hora_inicio,
-                        hora_fin=hora_fin
-                    )
-                    db.session.add(nueva_config)
-            else:
-                fecha = fecha_hoy if dia_aplicable == 'hoy' else fecha_manana
-                ConfiguracionCancha.query.filter(
+                fechas_a_aplicar = [fecha_hoy, fecha_manana]
+            elif dia_aplicable == 'hoy':
+                fechas_a_aplicar = [fecha_hoy]
+            elif dia_aplicable == 'mañana':
+                fechas_a_aplicar = [fecha_manana]
+            
+            # Para cada fecha, eliminar solo configuraciones que se superpongan con el nuevo horario
+            for fecha in fechas_a_aplicar:
+                # Obtener configuraciones existentes para esta cancha en esta fecha
+                configs_existentes = ConfiguracionCancha.query.filter(
                     ConfiguracionCancha.cancha_numero == cancha_seleccionada,
                     ConfiguracionCancha.fecha_especifica == fecha
-                ).delete()
+                ).all()
                 
+                # Eliminar solo las configuraciones que se superpongan con el nuevo horario
+                for config in configs_existentes:
+                    config_hora_inicio_min = hora_a_minutos(config.hora_inicio) if config.hora_inicio else 0
+                    config_hora_fin_min = hora_a_minutos(config.hora_fin) if config.hora_fin else 23*60+59
+                    
+                    # Verificar si hay superposición de horarios
+                    # Si los intervalos se solapan, eliminar la configuración existente
+                    if not (hora_fin_min <= config_hora_inicio_min or hora_inicio_min >= config_hora_fin_min):
+                        db.session.delete(config)
+                
+                # Crear nueva configuración para este horario
                 nueva_config = ConfiguracionCancha(
                     cancha_numero=cancha_seleccionada,
                     imagen_actual=nueva_imagen,
@@ -1297,12 +1313,10 @@ def admin_cambiar_imagen():
     ).order_by(ConfiguracionCancha.cancha_numero, ConfiguracionCancha.fecha_especifica).all()
     
     # Obtener mantenimientos activos (sin duplicados)
-    # Primero obtenemos todas las configuraciones con fecha_inicio_mantenimiento
     todas_mantenimientos = ConfiguracionCancha.query.filter(
         ConfiguracionCancha.fecha_inicio_mantenimiento.isnot(None)
     ).all()
     
-    # Crear un diccionario para agrupar por cancha y rango de fechas
     mantenimientos_dict = {}
     for mantenimiento in todas_mantenimientos:
         if mantenimiento.fecha_inicio_mantenimiento and mantenimiento.fecha_fin_mantenimiento:
