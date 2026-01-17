@@ -11,6 +11,11 @@ import os
 import re
 import pytz  # Nueva importación
 
+
+import pandas as pd
+from io import BytesIO
+from flask import send_file
+
 app = Flask(__name__)
 app.secret_key = 'your_secret_key'
 
@@ -2303,10 +2308,6 @@ def cambiar_media_perfil():
 
 # Ruta para ver todas las reservas del día
 # Ruta para ver todas las reservas del día (VERSIÓN CORREGIDA)
-import pandas as pd
-from io import BytesIO
-from datetime import datetime, timedelta
-from flask import send_file
 
 # Ruta para ver todas las reservas del día
 @app.route('/ver_reservas_dia', methods=['GET', 'POST'])
