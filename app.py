@@ -1160,6 +1160,7 @@ def admin_cambiar_imagen():
     fecha_hoy = ahora.strftime('%d/%m/%Y')
     fecha_manana = (ahora + timedelta(days=1)).strftime('%d/%m/%Y')
     hoy_iso = ahora.strftime('%Y-%m-%d')
+    hoy_obj = ahora.date()  # Necesario para comparar fechas
     
     if request.method == 'POST':
         cancha_seleccionada = request.form['cancha']
@@ -1181,20 +1182,31 @@ def admin_cambiar_imagen():
         hora_inicio_min = hora_a_minutos(hora_inicio)
         hora_fin_min = hora_a_minutos(hora_fin)
         
-        if nueva_imagen == 'mantenimiento.png':
-            # Procesar mantenimiento
-            fecha_inicio_mantenimiento = request.form.get('fecha_inicio_mantenimiento')
-            fecha_fin_mantenimiento = request.form.get('fecha_fin_mantenimiento')
+        # Procesar imágenes que requieren fechas específicas (mantenimiento, torneo y escuela)
+        if nueva_imagen in ['mantenimiento.png', 'imagen_cancha_torneo.png', 'imagen_cancha_escuela.png']:
+            # Determinar campos según tipo de imagen
+            if nueva_imagen == 'mantenimiento.png':
+                fecha_inicio_form = request.form.get('fecha_inicio_mantenimiento')
+                fecha_fin_form = request.form.get('fecha_fin_mantenimiento')
+                tipo_evento = 'mantenimiento'
+            elif nueva_imagen == 'imagen_cancha_torneo.png':
+                fecha_inicio_form = request.form.get('fecha_inicio_torneo')
+                fecha_fin_form = request.form.get('fecha_fin_torneo')
+                tipo_evento = 'torneo'
+            else:  # imagen_cancha_escuela.png
+                fecha_inicio_form = request.form.get('fecha_inicio_escuela')
+                fecha_fin_form = request.form.get('fecha_fin_escuela')
+                tipo_evento = 'escuela'
             
-            # Validar fechas de mantenimiento
-            if not fecha_inicio_mantenimiento or not fecha_fin_mantenimiento:
-                flash('Para mantenimiento debe especificar las fechas de inicio y fin', 'error')
+            # Validar fechas
+            if not fecha_inicio_form or not fecha_fin_form:
+                flash(f'Para {tipo_evento} debe especificar las fechas de inicio y fin', 'error')
                 return redirect(url_for('admin_cambiar_imagen'))
             
             try:
                 # Convertir fechas de formato YYYY-MM-DD a DD/MM/YYYY
-                fecha_inicio_obj = datetime.strptime(fecha_inicio_mantenimiento, '%Y-%m-%d')
-                fecha_fin_obj = datetime.strptime(fecha_fin_mantenimiento, '%Y-%m-%d')
+                fecha_inicio_obj = datetime.strptime(fecha_inicio_form, '%Y-%m-%d')
+                fecha_fin_obj = datetime.strptime(fecha_fin_form, '%Y-%m-%d')
                 
                 # Verificar que la fecha de fin no sea menor a la de inicio
                 if fecha_fin_obj < fecha_inicio_obj:
@@ -1206,7 +1218,6 @@ def admin_cambiar_imagen():
                 fecha_fin_str = fecha_fin_obj.strftime('%d/%m/%Y')
                 
                 # Eliminar configuraciones existentes para esta cancha en el rango de fechas que se superpongan con el horario
-                # Primero obtenemos todas las configuraciones para esta cancha en el rango de fechas
                 configs_existentes = ConfiguracionCancha.query.filter(
                     ConfiguracionCancha.cancha_numero == cancha_seleccionada
                 ).all()
@@ -1214,7 +1225,7 @@ def admin_cambiar_imagen():
                 # Eliminamos solo las que se superpongan en fecha y horario
                 for config in configs_existentes:
                     try:
-                        # Verificar si la configuración está en el rango de fechas de mantenimiento
+                        # Verificar si la configuración está en el rango de fechas
                         config_date = datetime.strptime(config.fecha_especifica, '%d/%m/%Y')
                         if fecha_inicio_obj <= config_date <= fecha_fin_obj:
                             # Verificar si hay superposición de horarios
@@ -1236,7 +1247,7 @@ def admin_cambiar_imagen():
                         cancha_numero=cancha_seleccionada,
                         imagen_actual=nueva_imagen,
                         cambiado_por=usuario_actual.nombre,
-                        dia_aplicable='mantenimiento',
+                        dia_aplicable=tipo_evento,
                         fecha_especifica=fecha_str,
                         fecha_inicio_mantenimiento=fecha_inicio_str,
                         fecha_fin_mantenimiento=fecha_fin_str,
@@ -1247,14 +1258,14 @@ def admin_cambiar_imagen():
                     current_date += timedelta(days=1)
                 
                 db.session.commit()
-                flash(f'Cancha {cancha_seleccionada} en mantenimiento desde {fecha_inicio_str} hasta {fecha_fin_str}', 'success')
+                flash(f'Cancha {cancha_seleccionada} en {tipo_evento} desde {fecha_inicio_str} hasta {fecha_fin_str}', 'success')
                 
             except ValueError as e:
                 flash(f'Error en el formato de fechas: {str(e)}', 'error')
                 return redirect(url_for('admin_cambiar_imagen'))
                 
         else:
-            # Procesar imágenes normales (lluvia, torneo, normal)
+            # Procesar imágenes normales (lluvia, normal)
             dia_aplicable = request.form.get('dia_aplicable')
             
             if not dia_aplicable:
@@ -1284,7 +1295,6 @@ def admin_cambiar_imagen():
                     config_hora_fin_min = hora_a_minutos(config.hora_fin) if config.hora_fin else 23*60+59
                     
                     # Verificar si hay superposición de horarios
-                    # Si los intervalos se solapan, eliminar la configuración existente
                     if not (hora_fin_min <= config_hora_inicio_min or hora_inicio_min >= config_hora_fin_min):
                         db.session.delete(config)
                 
@@ -1312,33 +1322,87 @@ def admin_cambiar_imagen():
         ConfiguracionCancha.fecha_especifica.in_([fecha_hoy, fecha_manana])
     ).order_by(ConfiguracionCancha.cancha_numero, ConfiguracionCancha.fecha_especifica).all()
     
-    # Obtener mantenimientos activos (sin duplicados)
-    todas_mantenimientos = ConfiguracionCancha.query.filter(
+    # Obtener mantenimientos, torneos y escuelas activos (sin duplicados)
+    # Filtrar solo los que aún están activos (fecha de fin >= hoy)
+    todas_eventos = ConfiguracionCancha.query.filter(
         ConfiguracionCancha.fecha_inicio_mantenimiento.isnot(None)
     ).all()
     
-    mantenimientos_dict = {}
-    for mantenimiento in todas_mantenimientos:
-        if mantenimiento.fecha_inicio_mantenimiento and mantenimiento.fecha_fin_mantenimiento:
-            key = f"{mantenimiento.cancha_numero}_{mantenimiento.fecha_inicio_mantenimiento}_{mantenimiento.fecha_fin_mantenimiento}"
-            if key not in mantenimientos_dict:
-                mantenimientos_dict[key] = {
-                    'id': mantenimiento.id,
-                    'cancha_numero': mantenimiento.cancha_numero,
-                    'fecha_inicio_mantenimiento': mantenimiento.fecha_inicio_mantenimiento,
-                    'fecha_fin_mantenimiento': mantenimiento.fecha_fin_mantenimiento,
-                    'hora_inicio': mantenimiento.hora_inicio,
-                    'hora_fin': mantenimiento.hora_fin
-                }
+    eventos_dict = {}
     
-    mantenimientos_activos = list(mantenimientos_dict.values())
+    for evento in todas_eventos:
+        if evento.fecha_inicio_mantenimiento and evento.fecha_fin_mantenimiento:
+            try:
+                # Convertir fecha de fin a objeto para comparar
+                fecha_fin_obj = datetime.strptime(evento.fecha_fin_mantenimiento, '%d/%m/%Y').date()
+                
+                # Solo incluir si la fecha de fin es mayor o igual a hoy
+                if fecha_fin_obj >= hoy_obj:
+                    key = f"{evento.cancha_numero}_{evento.imagen_actual}_{evento.fecha_inicio_mantenimiento}_{evento.fecha_fin_mantenimiento}"
+                    if key not in eventos_dict:
+                        eventos_dict[key] = {
+                            'id': evento.id,
+                            'cancha_numero': evento.cancha_numero,
+                            'imagen_actual': evento.imagen_actual,
+                            'fecha_inicio_mantenimiento': evento.fecha_inicio_mantenimiento,
+                            'fecha_fin_mantenimiento': evento.fecha_fin_mantenimiento,
+                            'hora_inicio': evento.hora_inicio,
+                            'hora_fin': evento.hora_fin
+                        }
+            except:
+                # Si hay error en el formato de fecha, ignorar este registro
+                continue
+    
+    eventos_activos = list(eventos_dict.values())
     
     return render_template('admin_cambiar_imagen.html', 
                          configuraciones=configuraciones,
-                         mantenimientos_activos=mantenimientos_activos,
+                         mantenimientos_activos=eventos_activos,  # Renombrado para claridad
                          fecha_hoy=fecha_hoy,
                          fecha_manana=fecha_manana,
                          hoy_iso=hoy_iso)
+
+# Puedes crear una ruta adicional para limpiar eventos pasados manualmente
+#esta es para borrar si un evento como torneo , mantenimiento ya no esta activo para que no aparesca en la interfaz
+@app.route('/limpiar_eventos_pasados')
+def limpiar_eventos_pasados():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        return redirect(url_for('index'))
+    
+    # Obtener fecha actual
+    ahora = datetime.now(pytz.timezone('America/Bogota')).date()
+    
+    # Encontrar todos los eventos con fecha fin menor a hoy
+    eventos = ConfiguracionCancha.query.filter(
+        ConfiguracionCancha.fecha_inicio_mantenimiento.isnot(None)
+    ).all()
+    
+    eventos_a_eliminar = []
+    
+    for evento in eventos:
+        if evento.fecha_fin_mantenimiento:
+            try:
+                fecha_fin_obj = datetime.strptime(evento.fecha_fin_mantenimiento, '%d/%m/%Y').date()
+                if fecha_fin_obj < ahora:
+                    eventos_a_eliminar.append(evento)
+            except:
+                continue
+    
+    # Eliminar eventos pasados
+    for evento in eventos_a_eliminar:
+        db.session.delete(evento)
+    
+    if eventos_a_eliminar:
+        db.session.commit()
+        flash(f'Se eliminaron {len(eventos_a_eliminar)} eventos pasados', 'success')
+    else:
+        flash('No hay eventos pasados para eliminar', 'info')
+    
+    return redirect(url_for('admin_cambiar_imagen'))
 
 
 @app.route('/cancelar_mantenimiento/<int:mantenimiento_id>', methods=['POST'])

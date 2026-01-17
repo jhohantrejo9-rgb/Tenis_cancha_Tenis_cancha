@@ -6,6 +6,7 @@
     <title>Cambiar Imágenes de Canchas</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='admin_cambiar_imagen.css') }}">
     <style>
+        /* Estilos previos se mantienen igual */
         .time-selectors {
             display: flex;
             gap: 10px;
@@ -19,13 +20,22 @@
             margin-bottom: 5px;
             font-weight: bold;
         }
-        .mantenimiento-fechas {
+        .fecha-seleccion {
             display: none;
             margin-top: 15px;
             padding: 15px;
             background-color: #f8f9fa;
             border-radius: 5px;
             border-left: 4px solid #ffc107;
+        }
+        #fechasMantenimiento {
+            border-left-color: #ffc107; /* Amarillo para mantenimiento */
+        }
+        #fechasTorneo {
+            border-left-color: #3498db; /* Azul para torneo */
+        }
+        #fechasEscuela {
+            border-left-color: #2ecc71; /* Verde para escuela */
         }
         .fecha-selector {
             display: flex;
@@ -47,9 +57,6 @@
             color: #666;
             margin-bottom: 10px;
             font-style: italic;
-        }
-        .hidden-field {
-            display: none;
         }
         .mantenimientos-activos {
             margin-top: 30px;
@@ -74,6 +81,14 @@
             border-radius: 6px;
             border-left: 4px solid #ffc107;
         }
+        .torneo-item {
+            background-color: #ebf5fb;
+            border-left-color: #3498db;
+        }
+        .escuela-item {
+            background-color: #e8f6ef;
+            border-left-color: #2ecc71;
+        }
         .mantenimiento-info {
             flex-grow: 1;
         }
@@ -82,13 +97,19 @@
             color: #e67e22;
             font-size: 1.1em;
         }
+        .torneo-cancha {
+            color: #2980b9;
+        }
+        .escuela-cancha {
+            color: #27ae60;
+        }
         .mantenimiento-fecha {
             color: #666;
             font-size: 0.95em;
             margin-top: 5px;
         }
         .btn-cancelar-mantenimiento {
-            background-color: #e74c3c;
+            background-color: red;
             color: white;
             border: none;
             padding: 8px 15px;
@@ -98,7 +119,17 @@
             transition: background-color 0.3s;
         }
         .btn-cancelar-mantenimiento:hover {
-            background-color: #c0392b;
+            background-color: black;
+        }
+        .btn-cancelar-torneo {
+            background-color: blue;
+        }
+        .btn-cancelar-escuela {
+            background-color: green;
+        }
+        .btn-cancelar-torneo:hover,
+        .btn-cancelar-escuela:hover {
+            background-color: black;
         }
         .sin-mantenimientos {
             text-align: center;
@@ -108,6 +139,7 @@
             background-color: #f9f9f9;
             border-radius: 6px;
         }
+        /* Mantener los otros estilos igual */
     </style>
 </head>
 <body>
@@ -115,7 +147,6 @@
         <nav class="nav">
             <div class="logo">CAMBIAR IMÁGENES DE CANCHAS</div>
             <ul class="menu">
-                <li><a href="/logout">Cerrar sesión</a></li>
                 <li><a href="/botones_inicio">Volver al Panel</a></li>
             </ul>
         </nav>
@@ -157,6 +188,7 @@
                         <option value="mantenimiento.png">En Mantenimiento</option>
                         <option value="imagen_lluvia1_cancha.png">Lluvia (No disponible)</option>
                         <option value="imagen_cancha_torneo.png">Torneo (No disponible)</option>
+                        <option value="imagen_cancha_escuela.png">Escuela (No disponible)</option>
                     </select>
                     <div id="preview-container" style="margin-top: 10px;">
                         <img id="preview-img" class="preview-img" src="" style="display: none;">
@@ -164,7 +196,7 @@
                 </div>
 
                 <!-- Sección de fechas para mantenimiento -->
-                <div id="mantenimientoFechas" class="mantenimiento-fechas">
+                <div id="fechasMantenimiento" class="fecha-seleccion">
                     <p class="info-text">Para mantenimiento, seleccione el rango de fechas:</p>
                     <div class="fecha-selector">
                         <div class="fecha-group">
@@ -178,7 +210,37 @@
                     </div>
                 </div>
 
-                <!-- Día aplicable (solo para imágenes normales) -->
+                <!-- Sección de fechas para torneo -->
+                <div id="fechasTorneo" class="fecha-seleccion">
+                    <p class="info-text">Para torneo, seleccione el rango de fechas:</p>
+                    <div class="fecha-selector">
+                        <div class="fecha-group">
+                            <label for="fecha_inicio_torneo">Fecha de inicio:</label>
+                            <input type="date" id="fecha_inicio_torneo" name="fecha_inicio_torneo" min="{{ hoy_iso }}">
+                        </div>
+                        <div class="fecha-group">
+                            <label for="fecha_fin_torneo">Fecha de fin:</label>
+                            <input type="date" id="fecha_fin_torneo" name="fecha_fin_torneo" min="{{ hoy_iso }}">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sección de fechas para escuela -->
+                <div id="fechasEscuela" class="fecha-seleccion">
+                    <p class="info-text">Para escuela, seleccione el rango de fechas:</p>
+                    <div class="fecha-selector">
+                        <div class="fecha-group">
+                            <label for="fecha_inicio_escuela">Fecha de inicio:</label>
+                            <input type="date" id="fecha_inicio_escuela" name="fecha_inicio_escuela" min="{{ hoy_iso }}">
+                        </div>
+                        <div class="fecha-group">
+                            <label for="fecha_fin_escuela">Fecha de fin:</label>
+                            <input type="date" id="fecha_fin_escuela" name="fecha_fin_escuela" min="{{ hoy_iso }}">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Día aplicable (solo para imágenes normales y lluvia) -->
                 <div class="form-group" id="diaAplicableGroup">
                     <label for="dia_aplicable">Seleccione el día:</label>
                     <select id="dia_aplicable" name="dia_aplicable">
@@ -209,58 +271,88 @@
             </form>
         </div>
 
-        <!-- Mantenimientos activos -->
+        <!-- Mantenimientos, Torneos y Escuelas activos -->
         <div class="mantenimientos-activos">
-            <h3>🛠️ Mantenimientos Activos</h3>
+            <h3>🛠️ Mantenimientos, Torneos y Escuelas Activos</h3>
             
             {% if mantenimientos_activos %}
-                {% for mantenimiento in mantenimientos_activos %}
-                <div class="mantenimiento-item">
+                {% for evento in mantenimientos_activos %}
+                <div class="mantenimiento-item 
+                    {% if evento.imagen_actual == 'imagen_cancha_torneo.png' %}torneo-item
+                    {% elif evento.imagen_actual == 'imagen_cancha_escuela.png' %}escuela-item
+                    {% endif %}">
                     <div class="mantenimiento-info">
-                        <div class="mantenimiento-cancha">
-                            {{ mantenimiento.cancha_numero|upper }} - En Mantenimiento
+                        <div class="mantenimiento-cancha 
+                            {% if evento.imagen_actual == 'imagen_cancha_torneo.png' %}torneo-cancha
+                            {% elif evento.imagen_actual == 'imagen_cancha_escuela.png' %}escuela-cancha
+                            {% endif %}">
+                            {{ evento.cancha_numero|upper }} - 
+                            {% if evento.imagen_actual == 'imagen_cancha_torneo.png' %}
+                                Torneo
+                            {% elif evento.imagen_actual == 'imagen_cancha_escuela.png' %}
+                                Escuela
+                            {% else %}
+                                Mantenimiento
+                            {% endif %}
                         </div>
                         <div class="mantenimiento-fecha">
-                            📅 Desde {{ mantenimiento.fecha_inicio_mantenimiento }} hasta {{ mantenimiento.fecha_fin_mantenimiento }}
+                            📅 Desde {{ evento.fecha_inicio_mantenimiento }} hasta {{ evento.fecha_fin_mantenimiento }}
                         </div>
                         <div class="mantenimiento-fecha">
-                            ⏰ Horario: {{ mantenimiento.hora_inicio }} - {{ mantenimiento.hora_fin }}
+                            ⏰ Horario: {{ evento.hora_inicio }} - {{ evento.hora_fin }}
                         </div>
                     </div>
-                    <form method="POST" action="{{ url_for('cancelar_mantenimiento', mantenimiento_id=mantenimiento.id) }}" 
-                          onsubmit="return confirm('¿Está seguro de cancelar el mantenimiento de {{ mantenimiento.cancha_numero }}?')">
-                        <button type="submit" class="btn-cancelar-mantenimiento">
-                            Cancelar Mantenimiento
+                    <form method="POST" action="{{ url_for('cancelar_mantenimiento', mantenimiento_id=evento.id) }}" 
+                          onsubmit="return confirm('¿Está seguro de cancelar esta configuración?')">
+                        <button type="submit" class="btn-cancelar-mantenimiento 
+                            {% if evento.imagen_actual == 'imagen_cancha_torneo.png' %}btn-cancelar-torneo
+                            {% elif evento.imagen_actual == 'imagen_cancha_escuela.png' %}btn-cancelar-escuela
+                            {% endif %}">
+                            Cancelar
                         </button>
                     </form>
                 </div>
                 {% endfor %}
             {% else %}
                 <div class="sin-mantenimientos">
-                    No hay mantenimientos activos programados.
+                    No hay mantenimientos, torneos o escuelas activos programados.
                 </div>
             {% endif %}
         </div>
 
-        <!-- Configuraciones actuales -->
+        <!-- Configuraciones actuales (días específicos) -->
         <div class="configuraciones">
             <h3>Configuraciones Actuales (Hoy y Mañana)</h3>
             <div class="config-header">
-                <span class="header-cancha">Cancha</span>
-                <span class="header-imagen">Imagen</span>
-                <span class="header-fecha">Fecha</span>
-                <span class="header-usuario">Cambiado por</span>
+                <span class="header-cancha">Cancha____________________</span>
+                <span class="header-imagen">Imagen____________________</span>
+                <span class="header-fecha">Fecha______________</span>
+                <span class="header-usuario">Cambiado por_____________</span>
                 <span class="header-acciones">Acciones</span>
             </div>
-
+            <br>
             {% for config in configuraciones %}
                 <div class="config-item">
                     <span class="item-cancha">{{ config.cancha_numero|upper }}</span>
-                    <span class="item-imagen">{{ config.imagen_actual }}</span>
+                    <span class="item-imagen">
+                        {% if config.imagen_actual == 'imagen_cancha_normal.png' %}
+                            Normal
+                        {% elif config.imagen_actual == 'mantenimiento.png' %}
+                            Mantenimiento
+                        {% elif config.imagen_actual == 'imagen_lluvia1_cancha.png' %}
+                            Lluvia
+                        {% elif config.imagen_actual == 'imagen_cancha_torneo.png' %}
+                            Torneo
+                        {% elif config.imagen_actual == 'imagen_cancha_escuela.png' %}
+                            Escuela
+                        {% else %}
+                            {{ config.imagen_actual }}
+                        {% endif %}
+                    </span>
                     <span class="item-fecha">
                         {{ config.fecha_especifica }}
                         {% if config.fecha_inicio_mantenimiento %}
-                            <br><small>(Mantenimiento)</small>
+                            <br><small>({{ config.hora_inicio }} - {{ config.hora_fin }})</small>
                         {% endif %}
                     </span>
                     <span class="item-usuario">{{ config.cambiado_por }}</span>
@@ -282,42 +374,71 @@
         // Establecer fechas mínimas
         document.getElementById('fecha_inicio_mantenimiento').min = hoyISO;
         document.getElementById('fecha_fin_mantenimiento').min = hoyISO;
+        document.getElementById('fecha_inicio_torneo').min = hoyISO;
+        document.getElementById('fecha_fin_torneo').min = hoyISO;
+        document.getElementById('fecha_inicio_escuela').min = hoyISO;
+        document.getElementById('fecha_fin_escuela').min = hoyISO;
         
-        // Establecer fechas por defecto para mantenimiento
+        // Establecer fechas por defecto
         const manana = new Date();
-        manana.setDate(manana.getDate() + 7); // Una semana por defecto para mantenimiento
+        manana.setDate(manana.getDate() + 7); // Una semana por defecto
         const mananaISO = manana.toISOString().split('T')[0];
         
         document.getElementById('fecha_inicio_mantenimiento').value = hoyISO;
         document.getElementById('fecha_fin_mantenimiento').value = mananaISO;
+        document.getElementById('fecha_inicio_torneo').value = hoyISO;
+        document.getElementById('fecha_fin_torneo').value = mananaISO;
+        document.getElementById('fecha_inicio_escuela').value = hoyISO;
+        document.getElementById('fecha_fin_escuela').value = mananaISO;
         
         // Establecer horas por defecto
         document.getElementById('hora_inicio').value = '00:00';
         document.getElementById('hora_fin').value = '23:59';
         
-        // Mostrar/ocultar sección de fechas para mantenimiento
+        // Mostrar/ocultar secciones según la imagen seleccionada
         document.getElementById('imagen').addEventListener('change', function () {
             const previewImg = document.getElementById('preview-img');
-            const mantenimientoFechas = document.getElementById('mantenimientoFechas');
+            const fechasMantenimiento = document.getElementById('fechasMantenimiento');
+            const fechasTorneo = document.getElementById('fechasTorneo');
+            const fechasEscuela = document.getElementById('fechasEscuela');
             const diaAplicableGroup = document.getElementById('diaAplicableGroup');
             const tipoConfigInput = document.getElementById('tipo_config');
             const diaAplicableSelect = document.getElementById('dia_aplicable');
             
+            // Ocultar todas las secciones primero
+            fechasMantenimiento.style.display = 'none';
+            fechasTorneo.style.display = 'none';
+            fechasEscuela.style.display = 'none';
+            diaAplicableGroup.style.display = 'none';
+            
+            // Configurar según la imagen seleccionada
             if (this.value === 'mantenimiento.png') {
-                mantenimientoFechas.style.display = 'block';
-                diaAplicableGroup.style.display = 'none';
+                fechasMantenimiento.style.display = 'block';
                 tipoConfigInput.value = 'mantenimiento';
-                // Establecer valor requerido como false para el select de día aplicable
                 diaAplicableSelect.required = false;
                 diaAplicableSelect.value = '';
-            } else {
-                mantenimientoFechas.style.display = 'none';
+            } 
+            else if (this.value === 'imagen_cancha_torneo.png') {
+                fechasTorneo.style.display = 'block';
+                tipoConfigInput.value = 'torneo';
+                diaAplicableSelect.required = false;
+                diaAplicableSelect.value = '';
+            }
+            else if (this.value === 'imagen_cancha_escuela.png') {
+                fechasEscuela.style.display = 'block';
+                tipoConfigInput.value = 'escuela';
+                diaAplicableSelect.required = false;
+                diaAplicableSelect.value = '';
+            }
+            else {
+                // Para normal y lluvia
                 diaAplicableGroup.style.display = 'block';
                 tipoConfigInput.value = 'normal';
                 diaAplicableSelect.required = true;
                 diaAplicableSelect.value = 'hoy';
             }
             
+            // Mostrar preview de imagen
             if (this.value) {
                 previewImg.src = "{{ url_for('static', filename='img/') }}" + this.value;
                 previewImg.style.display = 'block';
@@ -335,11 +456,28 @@
             }
         });
         
+        document.getElementById('fecha_inicio_torneo').addEventListener('change', function() {
+            const fechaFin = document.getElementById('fecha_fin_torneo');
+            fechaFin.min = this.value;
+            if (fechaFin.value < this.value) {
+                fechaFin.value = this.value;
+            }
+        });
+        
+        document.getElementById('fecha_inicio_escuela').addEventListener('change', function() {
+            const fechaFin = document.getElementById('fecha_fin_escuela');
+            fechaFin.min = this.value;
+            if (fechaFin.value < this.value) {
+                fechaFin.value = this.value;
+            }
+        });
+        
         // Validar formulario antes de enviar
         document.getElementById('cambiarImagenForm').addEventListener('submit', function(e) {
             const imagenSeleccionada = document.getElementById('imagen').value;
             const tipoConfig = document.getElementById('tipo_config').value;
             
+            // Validaciones para mantenimiento
             if (tipoConfig === 'mantenimiento') {
                 const fechaInicio = document.getElementById('fecha_inicio_mantenimiento').value;
                 const fechaFin = document.getElementById('fecha_fin_mantenimiento').value;
@@ -355,7 +493,43 @@
                     e.preventDefault();
                     return false;
                 }
-            } else {
+            } 
+            // Validaciones para torneo
+            else if (tipoConfig === 'torneo') {
+                const fechaInicio = document.getElementById('fecha_inicio_torneo').value;
+                const fechaFin = document.getElementById('fecha_fin_torneo').value;
+                
+                if (!fechaInicio || !fechaFin) {
+                    alert('Para torneo debe especificar ambas fechas');
+                    e.preventDefault();
+                    return false;
+                }
+                
+                if (fechaFin < fechaInicio) {
+                    alert('La fecha de fin no puede ser anterior a la fecha de inicio');
+                    e.preventDefault();
+                    return false;
+                }
+            }
+            // Validaciones para escuela
+            else if (tipoConfig === 'escuela') {
+                const fechaInicio = document.getElementById('fecha_inicio_escuela').value;
+                const fechaFin = document.getElementById('fecha_fin_escuela').value;
+                
+                if (!fechaInicio || !fechaFin) {
+                    alert('Para escuela debe especificar ambas fechas');
+                    e.preventDefault();
+                    return false;
+                }
+                
+                if (fechaFin < fechaInicio) {
+                    alert('La fecha de fin no puede ser anterior a la fecha de inicio');
+                    e.preventDefault();
+                    return false;
+                }
+            }
+            else {
+                // Validaciones para normal y lluvia
                 const diaAplicable = document.getElementById('dia_aplicable').value;
                 if (!diaAplicable) {
                     alert('Por favor seleccione el día aplicable');
@@ -368,12 +542,11 @@
         
         // Inicializar al cargar la página
         document.addEventListener('DOMContentLoaded', function() {
-            // Simular cambio para inicializar correctamente
             const imagenSelect = document.getElementById('imagen');
-            if (imagenSelect.value === 'mantenimiento.png') {
+            if (imagenSelect.value) {
                 imagenSelect.dispatchEvent(new Event('change'));
             }
         });
     </script>
 </body>
-</html>
+</html>a
