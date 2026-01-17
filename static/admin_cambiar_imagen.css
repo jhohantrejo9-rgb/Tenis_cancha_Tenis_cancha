@@ -22,6 +22,11 @@ body::before {
     filter: blur(6px);
 }
 
+.config-header {
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
 
 h1 {
     color: #fff;
