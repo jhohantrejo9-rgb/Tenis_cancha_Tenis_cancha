@@ -2298,5 +2298,571 @@ def cambiar_media_perfil():
 
 
 
+
+
+# Ruta para ver todas las reservas del día
+# Ruta para ver todas las reservas del día (VERSIÓN CORREGIDA)
+import pandas as pd
+from io import BytesIO
+from datetime import datetime, timedelta
+from flask import send_file
+
+# Ruta para ver todas las reservas del día
+@app.route('/ver_reservas_dia', methods=['GET', 'POST'])
+def ver_reservas_dia():
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    # Verificar permisos de administrador
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        flash('No tiene permisos de administrador', 'error')
+        return redirect(url_for('index'))
+    
+    # Obtener la fecha seleccionada (hoy por defecto)
+    selected_day = request.form.get('day', 'HOY')
+    
+    # Calcular fecha
+    ahora = datetime.now()
+    if selected_day == 'HOY':
+        fecha_str = ahora.strftime('%d/%m/%Y')
+        fecha_display = f"Hoy ({fecha_str})"
+    else:
+        manana = ahora + timedelta(days=1)
+        fecha_str = manana.strftime('%d/%m/%Y')
+        fecha_display = f"Mañana ({fecha_str})"
+    
+    print(f"🔍 BUSCANDO RESERVAS PARA: {fecha_str} ({selected_day})")
+    
+    # Obtener todas las reservas para esa fecha
+    reservas = Reserva.query.filter_by(fecha=fecha_str).order_by(Reserva.hora.asc(), Reserva.cancha.asc()).all()
+    
+    print(f"📊 Total reservas encontradas: {len(reservas)}")
+    for r in reservas:
+        print(f"  - {r.hora} | {r.cancha} | {r.reservado_por}")
+    
+    # 🔍 BUSCAR CONFIGURACIONES DE TODAS LAS MANERAS POSIBLES
+    print(f"🔍 BUSCANDO CONFIGURACIONES PARA: {fecha_str}")
+    
+    # 1. Buscar por fecha_especifica exacta
+    configs_especificas = ConfiguracionCancha.query.filter(
+        ConfiguracionCancha.fecha_especifica == fecha_str
+    ).all()
+    
+    print(f"  1. Por fecha específica: {len(configs_especificas)} configs")
+    
+    # 2. Buscar por rango de mantenimiento
+    configs_mantenimiento = ConfiguracionCancha.query.filter(
+        ConfiguracionCancha.fecha_inicio_mantenimiento.isnot(None),
+        ConfiguracionCancha.fecha_especifica == fecha_str
+    ).all()
+    
+    print(f"  2. Por mantenimiento: {len(configs_mantenimiento)} configs")
+    
+    # 3. Buscar todas las configuraciones para ver cuáles existen
+    todas_configs = ConfiguracionCancha.query.all()
+    print(f"  TODAS las configuraciones en BD: {len(todas_configs)}")
+    for c in todas_configs:
+        print(f"    - Cancha: {c.cancha_numero}, Imagen: {c.imagen_actual}, "
+              f"Fecha: {c.fecha_especifica}, Rango: {c.hora_inicio}-{c.hora_fin}")
+    
+    # Combinar configuraciones
+    todas_configuraciones = configs_especificas + configs_mantenimiento
+    
+    # Eliminar duplicados
+    configuraciones_dict = {}
+    for config in todas_configuraciones:
+        key = f"{config.cancha_numero}_{config.fecha_especifica}_{config.hora_inicio}_{config.hora_fin}"
+        if key not in configuraciones_dict:
+            configuraciones_dict[key] = config
+    
+    configuraciones = list(configuraciones_dict.values())
+    
+    print(f"📋 Total configuraciones aplicables: {len(configuraciones)}")
+    for config in configuraciones:
+        print(f"  ✅ APLICABLE: Cancha {config.cancha_numero} -> {config.imagen_actual} "
+              f"({config.hora_inicio} a {config.hora_fin})")
+    
+    # Mapeo de nombres de canchas
+    cancha_display_map = {
+        'cancha1': 'Tenis C1',
+        'cancha2': 'Tenis C2',
+        'cancha3': 'Tenis C3',
+        'cancha4': 'Tenis C4',
+        'cancha5': 'Tenis C5',
+        'cancha6': 'Tenis C6 Sintética'
+    }
+    
+    # 📌 MAPEO COMPLETO DE IMÁGENES A ESTADOS
+    # ¡IMPORTANTE! Ajusta estos nombres a lo que realmente usas
+    imagen_estado_map = {
+        'mantenimiento.png': ('Mantenimiento', '🛠️'),
+        'imagen_cancha_torneo.png': ('Torneo', '🏆'),
+        'imagen_lluvia1_cancha.png': ('Lluvia', '🌧️'),  # Nombre común
+        'rain.png': ('Lluvia', '🌧️'),     # Nombre alternativo
+        'imagen_lluvia.png': ('Lluvia', '🌧️'),  # Otro posible nombre
+        'imagen_cancha_normal.png': ('Disponible', None),
+        'imagen_cancha_escuela.png': ('Escuela', '👨‍🏫'),  # ¡AGREGADA!
+        'default.png': ('Disponible', None),
+        'normal.png': ('Disponible', None),
+    }
+
+    
+    # Organizar reservas por hora
+    reservas_por_hora = {}
+    horas_disponibles = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', 
+                         '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00']
+    
+    # Inicializar todas las canchas como disponibles
+    for hora in horas_disponibles:
+        reservas_por_hora[hora] = {}
+        for display_name in cancha_display_map.values():
+            reservas_por_hora[hora][display_name] = {
+                'reservado_por': None,
+                'estado': 'Disponible',
+                'icono': None,
+                'detalle': None,
+                'imagen_original': None  # Para depuración
+            }
+    
+    # Marcar canchas reservadas
+    for reserva in reservas:
+        hora_reserva = reserva.hora
+        # Formatear hora
+        if ':' in hora_reserva:
+            partes = hora_reserva.split(':')
+            if len(partes[0]) == 1:  # Hora de un dígito
+                hora_reserva = f"0{partes[0]}:{partes[1]}"
+        
+        # Mapear nombre de cancha
+        if reserva.cancha in cancha_display_map:
+            display_name = cancha_display_map[reserva.cancha]
+        else:
+            display_name = reserva.cancha
+        
+        if hora_reserva in reservas_por_hora and display_name in reservas_por_hora[hora_reserva]:
+            reservas_por_hora[hora_reserva][display_name]['reservado_por'] = reserva.reservado_por
+            reservas_por_hora[hora_reserva][display_name]['estado'] = 'Reservado'
+            reservas_por_hora[hora_reserva][display_name]['icono'] = '👤'
+            print(f"  📌 RESERVA: {hora_reserva} - {display_name} por {reserva.reservado_por}")
+    
+    # Marcar canchas con configuraciones especiales
+    for config in configuraciones:
+        # Obtener nombre de visualización
+        display_name = cancha_display_map.get(config.cancha_numero)
+        if not display_name:
+            print(f"  ⚠️ Cancha no encontrada en mapeo: {config.cancha_numero}")
+            continue
+        
+        # Obtener nombre de imagen
+        imagen_nombre = config.imagen_actual
+        print(f"  🔍 Procesando: {display_name} -> Imagen: '{imagen_nombre}'")
+        
+        # Determinar estado e ícono según imagen
+        if imagen_nombre in imagen_estado_map:
+            estado, icono = imagen_estado_map[imagen_nombre]
+            print(f"    ✅ Estado reconocido: {estado}")
+        else:
+            # Si la imagen no está en el mapa, mostrarla como texto
+            estado = imagen_nombre.replace('.png', '').replace('_', ' ').title()
+            icono = '❓'
+            print(f"    ⚠️ Estado NO reconocido: '{imagen_nombre}' -> Mostrando como: {estado}")
+        
+        # Obtener rango de horas
+        hora_inicio = config.hora_inicio or '06:00'
+        hora_fin = config.hora_fin or '18:00'
+        
+        # Formatear horas
+        def formatear_hora(h):
+            if h and ':' in h:
+                partes = h.split(':')
+                if len(partes[0]) == 1:
+                    return f"0{partes[0]}:{partes[1]}"
+            return h
+        
+        hora_inicio = formatear_hora(hora_inicio)
+        hora_fin = formatear_hora(hora_fin)
+        
+        print(f"    ⏰ Rango de horas: {hora_inicio} a {hora_fin}")
+        
+        # Marcar horas afectadas
+        horas_afectadas = 0
+        for hora in horas_disponibles:
+            if hora_inicio <= hora <= hora_fin:
+                if display_name in reservas_por_hora[hora]:
+                    celda = reservas_por_hora[hora][display_name]
+                    # Solo cambiar si no está reservada
+                    if celda['estado'] != 'Reservado':
+                        celda['estado'] = estado
+                        celda['icono'] = icono
+                        celda['imagen_original'] = imagen_nombre
+                        
+                        # Añadir detalle según tipo
+                        if estado == 'Mantenimiento' and config.fecha_inicio_mantenimiento and config.fecha_fin_mantenimiento:
+                            celda['detalle'] = f"Mantenimiento programado: {config.fecha_inicio_mantenimiento} a {config.fecha_fin_mantenimiento}"
+                        elif estado == 'Torneo':
+                            celda['detalle'] = f"Torneo programado ({hora_inicio} a {hora_fin})"
+                        elif estado == 'Lluvia':
+                            celda['detalle'] = f"Suspensión por lluvia ({hora_inicio} a {hora_fin})"
+                        else:
+                            celda['detalle'] = f"{estado} ({hora_inicio} a {hora_fin})"
+                        
+                        horas_afectadas += 1
+        
+        print(f"    ✅ {horas_afectadas} horas afectadas para {display_name}")
+    
+    # Depuración final: mostrar cómo quedó todo
+    print(f"\n🎯 ESTADO FINAL DE LAS CANCHAS:")
+    for hora in ['13:00']:  # Solo mostrar la hora que mencionaste (1 PM)
+        print(f"\n🕐 HORA {hora}:")
+        for cancha in cancha_display_map.values():
+            info = reservas_por_hora[hora][cancha]
+            print(f"  {cancha}: {info['estado']} {info['icono'] or ''} "
+                  f"(Imagen: {info['imagen_original'] or 'N/A'})")
+    
+    return render_template('ver_reservas_dia.html',
+                         selected_day=selected_day,
+                         fecha_display=fecha_display,
+                         fecha_str=fecha_str,
+                         reservas_por_hora=reservas_por_hora,
+                         horas_disponibles=horas_disponibles,
+                         canchas=list(cancha_display_map.values()))
+
+@app.route('/exportar_excel', methods=['POST'])
+def exportar_reservas_excel():
+    """Exportar reservas a Excel - VERSIÓN CON ESCUELA CORREGIDA"""
+    if 'nombre' not in session:
+        return redirect(url_for('index'))
+    
+    usuario_actual = Usuario.query.filter_by(nombre=session['nombre']).first()
+    if not usuario_actual or usuario_actual.rol != 'admin':
+        flash('No tiene permisos de administrador', 'error')
+        return redirect(url_for('ver_reservas_dia'))
+    
+    fecha_inicio = request.form.get('fecha_inicio')
+    fecha_fin = request.form.get('fecha_fin')
+    
+    if not fecha_inicio or not fecha_fin:
+        flash('Debe especificar ambas fechas', 'error')
+        return redirect(url_for('ver_reservas_dia'))
+    
+    try:
+        # Convertir fechas
+        fecha_inicio_dt = datetime.strptime(fecha_inicio, '%Y-%m-%d')
+        fecha_fin_dt = datetime.strptime(fecha_fin, '%Y-%m-%d')
+        
+        if fecha_fin_dt < fecha_inicio_dt:
+            flash('La fecha fin no puede ser anterior a la fecha inicio', 'error')
+            return redirect(url_for('ver_reservas_dia'))
+        
+        # =========== VERIFICAR QUÉ IMÁGENES TENEMOS ===========
+        print("\n🔍 ANALIZANDO IMÁGENES EN LA BASE DE DATOS...")
+        configs_todas = ConfiguracionCancha.query.all()
+        
+        imagenes_unicas = {}
+        for config in configs_todas:
+            if config.imagen_actual:
+                img = config.imagen_actual
+                imagenes_unicas[img] = imagenes_unicas.get(img, 0) + 1
+        
+        print("📸 Todas las imágenes encontradas en ConfiguracionCancha:")
+        for img, count in sorted(imagenes_unicas.items()):
+            print(f"  - '{img}': {count} configuraciones")
+        
+        # Buscar específicamente imágenes relacionadas con escuela
+        print("\n🔍 BUSCANDO IMÁGENES DE ESCUELA:")
+        imagenes_escuela = [img for img in imagenes_unicas.keys() 
+                           if 'escuela' in img.lower()]
+        
+        if imagenes_escuela:
+            print(f"✅ ENCONTRADAS: {imagenes_escuela}")
+        else:
+            print("⚠️ No se encontraron imágenes con 'escuela' en el nombre")
+        
+        # =========== OBTENER DATOS PARA EL PERÍODO ===========
+        # Generar lista de fechas en formato dd/mm/yyyy
+        fecha_actual = fecha_inicio_dt
+        fechas_buscar = []
+        
+        while fecha_actual <= fecha_fin_dt:
+            fechas_buscar.append(fecha_actual.strftime('%d/%m/%Y'))
+            fecha_actual += timedelta(days=1)
+        
+        print(f"\n📅 Buscando datos para {len(fechas_buscar)} días")
+        
+        # 1. OBTENER RESERVAS
+        reservas = Reserva.query.filter(Reserva.fecha.in_(fechas_buscar)).all()
+        print(f"🎾 Reservas encontradas: {len(reservas)}")
+        
+        data = []
+        
+        # Agregar reservas
+        for reserva in reservas:
+            data.append({
+                'Fecha': reserva.fecha,
+                'Hora': reserva.hora,
+                'Cancha': reserva.cancha,
+                'Reservado por': reserva.reservado_por,
+                'Estado': 'Reservado',
+                'Tipo': 'Reserva',
+                'Observaciones': f"Reserva ID: {reserva.id} | Usuario ID: {reserva.usuario_id}",
+                'Configurado por': reserva.reservado_por
+            })
+        
+        # 2. OBTENER CONFIGURACIONES ESPECIALES
+        configuraciones = ConfiguracionCancha.query.filter(
+            ConfiguracionCancha.fecha_especifica.in_(fechas_buscar)
+        ).all()
+        print(f"⚙️ Configuraciones encontradas: {len(configuraciones)}")
+        
+        # FUNCIÓN PARA DETERMINAR ESTADO SEGÚN IMAGEN
+        def determinar_estado_imagen(imagen_nombre):
+            """Determina el estado basado en el nombre exacto de la imagen"""
+            if not imagen_nombre:
+                return "Disponible", "Cancha disponible"
+            
+            # Convertir a minúsculas para comparación
+            imagen = imagen_nombre.lower()
+            
+            # MAPEO EXACTO DE TUS IMÁGENES
+            mapeo_exacto = {
+                # Mantenimiento
+                'mantenimiento.png': ('Mantenimiento', '🛠️ Mantenimiento programado'),
+                
+                # Torneo
+                'torneo.png': ('Torneo', '🏆 Torneo programado'),
+                
+                # Lluvia
+                'lluvia.png': ('Lluvia', '🌧️ Suspensión por lluvia'),
+                'rain.png': ('Lluvia', '🌧️ Suspensión por lluvia'),
+                'imagen_lluvia.png': ('Lluvia', '🌧️ Suspensión por lluvia'),
+                
+                # ESCUELA DE TENIS (¡TU IMAGEN ESPECÍFICA!)
+                'imagen_cancha_escuela.png': ('Escuela', '👨‍🏫 Escuela de tenis'),
+                
+                # Estados normales
+                'imagen_cancha_normal.png': ('Disponible', '✅ Cancha disponible'),
+                'default.png': ('Disponible', '✅ Cancha disponible'),
+                'normal.png': ('Disponible', '✅ Cancha disponible'),
+            }
+            
+            # Buscar coincidencia exacta primero
+            if imagen_nombre in mapeo_exacto:
+                return mapeo_exacto[imagen_nombre]
+            
+            # Buscar por palabras clave si no hay coincidencia exacta
+            if 'mantenimiento' in imagen:
+                return 'Mantenimiento', '🛠️ Mantenimiento programado'
+            elif 'torneo' in imagen:
+                return 'Torneo', '🏆 Torneo programado'
+            elif 'lluvia' in imagen or 'rain' in imagen:
+                return 'Lluvia', '🌧️ Suspensión por lluvia'
+            elif 'escuela' in imagen:
+                return 'Escuela', '👨‍🏫 Escuela de tenis'
+            elif 'normal' in imagen or 'default' in imagen:
+                return 'Disponible', '✅ Cancha disponible'
+            
+            # Si no se reconoce
+            nombre_legible = imagen_nombre.replace('.png', '').replace('_', ' ').title()
+            return nombre_legible, f'Configuración: {nombre_legible}'
+        
+        # Procesar cada configuración
+        configs_procesadas = 0
+        configs_escuela = 0
+        
+        for config in configuraciones:
+            estado, descripcion = determinar_estado_imagen(config.imagen_actual)
+            
+            # Contar configuraciones de escuela
+            if estado == 'Escuela':
+                configs_escuela += 1
+            
+            # Construir observaciones detalladas
+            observaciones_partes = [descripcion]
+            
+            # Quién configuró
+            if config.cambiado_por:
+                observaciones_partes.append(f"Por: {config.cambiado_por}")
+            
+            # Rango de mantenimiento (si aplica)
+            if config.fecha_inicio_mantenimiento and config.fecha_fin_mantenimiento:
+                observaciones_partes.append(
+                    f"Mantenimiento: {config.fecha_inicio_mantenimiento} a {config.fecha_fin_mantenimiento}"
+                )
+            
+            # Horario específico
+            hora_inicio = config.hora_inicio or '06:00'
+            hora_fin = config.hora_fin or '18:00'
+            
+            if hora_inicio != '06:00' or hora_fin != '18:00':
+                observaciones_partes.append(f"Horas: {hora_inicio} a {hora_fin}")
+            
+            # Día aplicable
+            if config.dia_aplicable and config.dia_aplicable != 'ambas':
+                observaciones_partes.append(f"Día: {config.dia_aplicable}")
+            
+            # Unir todas las observaciones
+            observaciones = " | ".join(observaciones_partes)
+            
+            # Determinar tipo para Excel
+            if estado == 'Escuela':
+                tipo_excel = 'Clase/Escuela'
+            elif estado == 'Mantenimiento':
+                tipo_excel = 'Mantenimiento'
+            elif estado == 'Torneo':
+                tipo_excel = 'Evento'
+            elif estado == 'Lluvia':
+                tipo_excel = 'Clima'
+            elif estado == 'Reservado':
+                tipo_excel = 'Reserva'
+            else:
+                tipo_excel = 'Configuración'
+            
+            data.append({
+                'Fecha': config.fecha_especifica,
+                'Hora': f"{hora_inicio} - {hora_fin}",
+                'Cancha': config.cancha_numero,
+                'Reservado por': '-',
+                'Estado': estado,
+                'Tipo': tipo_excel,
+                'Observaciones': observaciones,
+                'Configurado por': config.cambiado_por or 'Sistema'
+            })
+            
+            configs_procesadas += 1
+        
+        print(f"\n📊 RESUMEN DE PROCESAMIENTO:")
+        print(f"  - Configuraciones procesadas: {configs_procesadas}")
+        print(f"  - Configuraciones de Escuela: {configs_escuela}")
+        
+        # Mostrar distribución de estados
+        if data:
+            conteo_estados = {}
+            for item in data:
+                estado = item['Estado']
+                conteo_estados[estado] = conteo_estados.get(estado, 0) + 1
+            
+            print(f"\n📈 DISTRIBUCIÓN FINAL:")
+            for estado, cantidad in sorted(conteo_estados.items()):
+                print(f"  - {estado}: {cantidad}")
+        
+        # =========== CREAR ARCHIVO EXCEL ===========
+        if not data:
+            df = pd.DataFrame({
+                'Información': [
+                    'REPORTE DE RESERVAS Y CONFIGURACIONES',
+                    f'Período: {fecha_inicio_dt.strftime("%d/%m/%Y")} a {fecha_fin_dt.strftime("%d/%m/%Y")}',
+                    'No se encontraron datos para el período seleccionado.'
+                ]
+            })
+            print("⚠️ No hay datos para exportar")
+        else:
+            df = pd.DataFrame(data)
+            
+            # Ordenar los datos
+            try:
+                # Crear columnas para ordenamiento
+                df['_FechaDT'] = pd.to_datetime(df['Fecha'], format='%d/%m/%Y', errors='coerce')
+                
+                # Función para extraer hora de inicio
+                def obtener_hora_inicio(hora_str):
+                    try:
+                        if isinstance(hora_str, str) and ' - ' in hora_str:
+                            return hora_str.split(' - ')[0].strip()
+                        return str(hora_str)
+                    except:
+                        return '00:00'
+                
+                df['_HoraInicio'] = df['Hora'].apply(obtener_hora_inicio)
+                
+                # Ordenar por fecha, hora y cancha
+                df = df.sort_values(['_FechaDT', '_HoraInicio', 'Cancha'])
+                
+                # Eliminar columnas temporales
+                df = df.drop(['_FechaDT', '_HoraInicio'], axis=1)
+                
+                print("✅ Datos ordenados correctamente")
+                
+            except Exception as e:
+                print(f"⚠️ Error al ordenar, usando orden simple: {e}")
+                df = df.sort_values(['Fecha', 'Hora', 'Cancha'])
+        
+        # Crear el archivo Excel en memoria
+        output = BytesIO()
+        
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            # Hoja principal con todos los datos
+            nombre_hoja_principal = 'Reservas y Configuraciones'
+            df.to_excel(writer, sheet_name=nombre_hoja_principal, index=False)
+            
+            # Si hay datos, crear hojas adicionales
+            if data and len(data) > 0:
+                try:
+                    # Resumen por Fecha
+                    resumen_fecha = df.groupby('Fecha').size().reset_index(name='Total Registros')
+                    resumen_fecha = resumen_fecha.sort_values('Fecha')
+                    resumen_fecha.to_excel(writer, sheet_name='Resumen por Fecha', index=False)
+                    
+                    # Resumen por Estado
+                    resumen_estado = df.groupby('Estado').size().reset_index(name='Cantidad')
+                    resumen_estado = resumen_estado.sort_values('Cantidad', ascending=False)
+                    resumen_estado.to_excel(writer, sheet_name='Resumen por Estado', index=False)
+                    
+                    # Resumen por Cancha
+                    resumen_cancha = df.groupby('Cancha').size().reset_index(name='Cantidad')
+                    resumen_cancha = resumen_cancha.sort_values('Cantidad', ascending=False)
+                    resumen_cancha.to_excel(writer, sheet_name='Resumen por Cancha', index=False)
+                    
+                    print("✅ Hojas de resumen creadas")
+                    
+                except Exception as e:
+                    print(f"⚠️ Error al crear hojas de resumen: {e}")
+            
+            # Ajustar el ancho de todas las columnas
+            for sheet_name in writer.sheets:
+                worksheet = writer.sheets[sheet_name]
+                
+                for column in worksheet.columns:
+                    max_length = 0
+                    column_letter = column[0].column_letter
+                    
+                    for cell in column:
+                        try:
+                            cell_value = str(cell.value) if cell.value is not None else ''
+                            max_length = max(max_length, len(cell_value))
+                        except:
+                            pass
+                    
+                    # Ancho ajustado, máximo 50 caracteres
+                    adjusted_width = min(max_length + 2, 50)
+                    worksheet.column_dimensions[column_letter].width = adjusted_width
+        
+        # Preparar el archivo para descarga
+        output.seek(0)
+        
+        # Nombre del archivo con fecha
+        nombre_archivo = f"Reporte_Tenis_{fecha_inicio_dt.strftime('%d-%m-%Y')}_al_{fecha_fin_dt.strftime('%d-%m-%Y')}.xlsx"
+        
+        print(f"\n✅ ARCHIVO GENERADO: {nombre_archivo}")
+        print(f"✅ TOTAL REGISTROS EXPORTADOS: {len(data)}")
+        
+        # Mensaje flash para el usuario
+        flash(f'✅ Reporte generado exitosamente con {len(data)} registros', 'success')
+        
+        return send_file(
+            output,
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name=nombre_archivo
+        )
+        
+    except Exception as e:
+        print(f"\n❌ ERROR CRÍTICO: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        flash(f'Error al generar reporte: {str(e)}', 'error')
+        return redirect(url_for('ver_reservas_dia'))
+
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=10000)

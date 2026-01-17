@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ver Reservas del Día - Club Tenis Pasto</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #4a6491);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .header h2 {
+            font-size: 1.8rem;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        .header .last-update {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-top: 10px;
+            font-style: italic;
+        }
+
+        .day-selector {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 30px 0;
+            padding: 0 20px;
+        }
+
+        .day-btn {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .day-btn.today {
+            background: #3498db;
+            color: white;
+        }
+
+        .day-btn.tomorrow {
+            background: #2ecc71;
+            color: white;
+        }
+
+        .day-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .day-btn.active {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .reservations-container {
+            padding: 20px;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            min-width: 1200px;
+        }
+
+        th {
+            background: linear-gradient(135deg, #34495e, #2c3e50);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        th:first-child {
+            border-top-left-radius: 10px;
+        }
+
+        th:last-child {
+            border-top-right-radius: 10px;
+        }
+
+        td {
+            padding: 15px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+            transition: all 0.3s ease;
+        }
+
+        tr:hover td {
+            background-color: #f8f9fa;
+        }
+
+        .time-column {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+            border-right: 2px solid #dee2e6;
+            position: sticky;
+            left: 0;
+            z-index: 5;
+        }
+
+        .available {
+            background: #d4edda;
+            color: #155724;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+        }
+
+        .reserved {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .reserved:hover {
+            background: #f5c6cb;
+            transform: scale(1.02);
+        }
+
+        .reserved:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            z-index: 100;
+        }
+
+        .maintenance {
+            background: #fff3cd;
+            color: #856404;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .tournament {
+            background: #d1ecf1;
+            color: #0c5460;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .rain {
+            background: #cce5ff;
+            color: #004085;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .other-status {
+            background: #e2e3e5;
+            color: #383d41;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .maintenance:hover::after,
+        .tournament:hover::after,
+        .rain:hover::after,
+        .other-status:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            white-space: normal;
+            max-width: 300px;
+            min-width: 200px;
+            z-index: 100;
+            text-align: center;
+        }
+
+        .footer {
+            padding: 20px;
+            text-align: center;
+            background: #f8f9fa;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .back-btn {
+            padding: 12px 30px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .back-btn:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+
+        .refresh-btn {
+            padding: 12px 30px;
+            background: #17a2b8;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .refresh-btn:hover {
+            background: #138496;
+            transform: translateY(-2px);
+        }
+
+        .export-btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            font-weight: 600;
+            box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+        }
+
+        .export-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+            background: linear-gradient(135deg, #218838, #1ea87c);
+        }
+
+        .refresh-countdown {
+            font-size: 0.9rem;
+            color: #6c757d;
+            background: #f8f9fa;
+            padding: 8px 15px;
+            border-radius: 6px;
+            border: 1px solid #dee2e6;
+        }
+
+        .status-legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            background: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .legend-dot.available {
+            background: #d4edda;
+        }
+
+        .legend-dot.reserved {
+            background: #f8d7da;
+        }
+
+        .legend-dot.maintenance {
+            background: #fff3cd;
+        }
+
+        .legend-dot.tournament {
+            background: #d1ecf1;
+        }
+
+        .legend-dot.rain {
+            background: #cce5ff;
+        }
+
+        .legend-dot.other {
+            background: #e2e3e5;
+        }
+
+        .debug-info {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 20px;
+            border-radius: 8px;
+            border-left: 4px solid #17a2b8;
+            font-size: 0.9rem;
+            color: #495057;
+        }
+
+        .debug-info strong {
+            color: #2c3e50;
+        }
+
+        /* Modal para exportar a Excel */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .modal-content h2 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .modal-content label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #34495e;
+        }
+
+        .modal-content input[type="date"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            margin-bottom: 20px;
+        }
+
+        .modal-content input[type="date"]:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .modal-cancel-btn {
+            padding: 12px 25px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .modal-cancel-btn:hover {
+            background: #5a6268;
+        }
+
+        .modal-export-btn {
+            padding: 12px 25px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .modal-export-btn:hover {
+            background: #218838;
+        }
+
+        /* Estilo para tooltips mejorados */
+        .tooltip {
+            position: fixed;
+            background: #333;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            max-width: 300px;
+            z-index: 1000;
+            pointer-events: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        /* Animación para indicar actualización */
+        @keyframes highlight {
+            0% { background-color: #fff3cd; }
+            100% { background-color: transparent; }
+        }
+
+        .highlight-row {
+            animation: highlight 2s ease;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                border-radius: 10px;
+            }
+            
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .header h2 {
+                font-size: 1.3rem;
+            }
+            
+            .day-selector {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .day-btn {
+                width: 100%;
+            }
+            
+            .status-legend {
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+            }
+            
+            .legend-item {
+                width: 100%;
+                max-width: 250px;
+                justify-content: flex-start;
+            }
+            
+            .footer {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .back-btn, .refresh-btn, .export-btn {
+                width: 100%;
+            }
+            
+            .modal-buttons {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .modal-cancel-btn, .modal-export-btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>MOSTRANDO RESERVAS</h1>
+            <h2>{{ fecha_display }}</h2>
+            <div class="last-update" id="lastUpdate">Última actualización: --:--:--</div>
+        </div>
+
+        {% if config.get('DEBUG', False) %}
+        <div class="debug-info">
+            <strong>🔍 Información de depuración:</strong><br>
+            Fecha buscada: <strong>{{ fecha_str }}</strong><br>
+            Total reservas encontradas: <strong>{{ reservas_por_hora.values()|first|length * reservas_por_hora|length }}</strong> celdas
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('ver_reservas_dia') }}">
+            <div class="day-selector">
+                <button type="submit" name="day" value="HOY" 
+                        class="day-btn today {% if selected_day == 'HOY' %}active{% endif %}">
+                    📅 Hoy
+                </button>
+                <button type="submit" name="day" value="MAÑANA" 
+                        class="day-btn tomorrow {% if selected_day == 'MAÑANA' %}active{% endif %}">
+                    📅 Mañana
+                </button>
+            </div>
+        </form>
+
+        <div class="reservations-container">
+            <table id="reservationsTable">
+                <thead>
+                    <tr>
+                        <th>HORA</th>
+                        {% for cancha in canchas %}
+                            <th>{{ cancha }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for hora in horas_disponibles %}
+                        <tr id="row-{{ hora }}" class="reservation-row">
+                            <td class="time-column">{{ hora }}:00</td>
+                            {% for cancha in canchas %}
+                                {% set info = reservas_por_hora[hora][cancha] %}
+                                <td data-hora="{{ hora }}" data-cancha="{{ cancha }}" data-estado="{{ info.estado }}">
+                                    {% if info.estado == 'Disponible' %}
+                                        <div class="available">
+                                            Disponible
+                                        </div>
+                                    {% elif info.estado == 'Reservado' %}
+                                        <div class="reserved" 
+                                             data-tooltip="🏸 {{ info.reservado_por }} - {{ hora }}:00">
+                                            {{ info.reservado_por|truncate(20) }}
+                                        </div>
+                                    {% elif info.estado == 'Mantenimiento' %}
+                                        <div class="maintenance" 
+                                             data-tooltip="🛠️ {{ info.detalle or 'Mantenimiento programado' }}">
+                                            🛠️ Mantenimiento
+                                        </div>
+                                    {% elif info.estado == 'Torneo' %}
+                                        <div class="tournament" 
+                                             data-tooltip="🏆 {{ info.detalle or 'Torneo programado' }}">
+                                            🏆 Torneo
+                                        </div>
+                                    {% elif info.estado == 'Lluvia' %}
+                                        <div class="rain" 
+                                             data-tooltip="🌧️ {{ info.detalle or 'Suspensión por lluvia' }}">
+                                            🌧️ Lluvia
+                                        </div>
+                                    {% else %}
+                                        <div class="other-status" 
+                                             data-tooltip="{{ info.detalle or info.estado }}">
+                                            {% if info.icono %}{{ info.icono }} {% endif %}{{ info.estado }}
+                                        </div>
+                                    {% endif %}
+                                </td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="status-legend">
+            <div class="legend-item">
+                <div class="legend-dot available"></div>
+                <span>Disponible</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot reserved"></div>
+                <span>Reservado</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot maintenance"></div>
+                <span>Mantenimiento</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot tournament"></div>
+                <span>Torneo</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot rain"></div>
+                <span>Lluvia</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-dot other"></div>
+                <span>Otro estado</span>
+            </div>
+        </div>
+
+        <div class="footer">
+            <a href="{{ url_for('botones_inicio') }}" class="back-btn">
+                ← Volver al Menú Principal
+            </a>
+            <div class="refresh-countdown" id="refreshCountdown">
+                ⏳ Actualizando en: <span id="countdown">120</span>s
+            </div>
+            <button class="export-btn" onclick="abrirModalExportacion()">
+                📊 Exportar a Excel
+            </button>
+            <button class="refresh-btn" onclick="location.reload()">
+                🔄 Actualizar Ahora
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal para exportar a Excel -->
+    <div id="exportModal" class="modal">
+        <div class="modal-content">
+            <h2>📊 Exportar Reservas a Excel</h2>
+            
+            <form id="exportForm" method="POST" action="{{ url_for('exportar_reservas_excel') }}">
+                <div>
+                    <label for="fecha_inicio">📅 Fecha de inicio:</label>
+                    <input type="date" id="fecha_inicio" name="fecha_inicio" required>
+                </div>
+                
+                <div>
+                    <label for="fecha_fin">📅 Fecha de fin:</label>
+                    <input type="date" id="fecha_fin" name="fecha_fin" required>
+                </div>
+                
+                <div class="modal-buttons">
+                    <button type="button" onclick="cerrarModal()" class="modal-cancel-btn">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="modal-export-btn">
+                        📥 Descargar Excel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Actualizar hora de última actualización
+        function updateLastUpdateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('es-ES', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('lastUpdate').textContent = `Última actualización: ${timeString}`;
+        }
+
+        // Contador para auto-refresh
+        let countdown = 120; // 2 minutos
+        const countdownElement = document.getElementById('countdown');
+        
+        function updateCountdown() {
+            countdown--;
+            countdownElement.textContent = countdown;
+            
+            if (countdown <= 0) {
+                location.reload();
+            }
+        }
+
+        // Sistema de tooltips mejorado
+        function setupTooltips() {
+            let currentTooltip = null;
+            
+            document.querySelectorAll('.reserved, .maintenance, .tournament, .rain, .other-status').forEach(cell => {
+                cell.addEventListener('mouseenter', function(e) {
+                    const tooltipText = this.getAttribute('data-tooltip');
+                    if (tooltipText && !currentTooltip) {
+                        currentTooltip = document.createElement('div');
+                        currentTooltip.className = 'tooltip';
+                        currentTooltip.textContent = tooltipText;
+                        
+                        // Posicionamiento
+                        const x = Math.min(e.clientX, window.innerWidth - 320);
+                        const y = e.clientY - 40;
+                        
+                        currentTooltip.style.left = x + 'px';
+                        currentTooltip.style.top = y + 'px';
+                        
+                        document.body.appendChild(currentTooltip);
+                    }
+                });
+                
+                cell.addEventListener('mousemove', function(e) {
+                    if (currentTooltip) {
+                        const x = Math.min(e.clientX, window.innerWidth - 320);
+                        const y = e.clientY - 40;
+                        currentTooltip.style.left = x + 'px';
+                        currentTooltip.style.top = y + 'px';
+                    }
+                });
+                
+                cell.addEventListener('mouseleave', function() {
+                    if (currentTooltip) {
+                        currentTooltip.remove();
+                        currentTooltip = null;
+                    }
+                });
+            });
+        }
+
+        // Resaltar filas con cambios
+        function highlightChangedRows() {
+            const rows = document.querySelectorAll('.reservation-row');
+            rows.forEach((row, index) => {
+                setTimeout(() => {
+                    row.classList.add('highlight-row');
+                    setTimeout(() => {
+                        row.classList.remove('highlight-row');
+                    }, 2000);
+                }, index * 100); // Efecto escalonado
+            });
+        }
+
+        // Funciones para el modal de exportación
+        function abrirModalExportacion() {
+            const modal = document.getElementById('exportModal');
+            modal.style.display = 'block';
+            
+            // Establecer fechas por defecto (hoy y mañana)
+            const hoy = new Date();
+            const manana = new Date();
+            manana.setDate(manana.getDate() + 1);
+            
+            // Formatear como yyyy-mm-dd (formato requerido por input date)
+            const hoyStr = hoy.toISOString().split('T')[0];
+            const mananaStr = manana.toISOString().split('T')[0];
+            
+            document.getElementById('fecha_inicio').value = hoyStr;
+            document.getElementById('fecha_fin').value = mananaStr;
+            
+            // Enfocar el primer campo
+            document.getElementById('fecha_inicio').focus();
+        }
+
+        function cerrarModal() {
+            document.getElementById('exportModal').style.display = 'none';
+        }
+
+        // Cerrar modal al hacer clic fuera o presionar ESC
+        window.onclick = function(event) {
+            const modal = document.getElementById('exportModal');
+            if (event.target === modal) {
+                cerrarModal();
+            }
+        }
+
+        window.onkeydown = function(event) {
+            if (event.key === 'Escape') {
+                cerrarModal();
+            }
+        }
+
+        // Validar formulario de exportación
+        document.getElementById('exportForm').addEventListener('submit', function(e) {
+            const fechaInicio = document.getElementById('fecha_inicio').value;
+            const fechaFin = document.getElementById('fecha_fin').value;
+            
+            if (!fechaInicio || !fechaFin) {
+                e.preventDefault();
+                alert('Por favor, seleccione ambas fechas');
+                return;
+            }
+            
+            if (new Date(fechaFin) < new Date(fechaInicio)) {
+                e.preventDefault();
+                alert('La fecha de fin no puede ser anterior a la fecha de inicio');
+                return;
+            }
+            
+            // Mostrar mensaje de procesamiento
+            alert('⏳ Generando archivo Excel... Esto puede tomar unos momentos.\nEl archivo se descargará automáticamente cuando esté listo.');
+            
+            // Cerrar modal
+            cerrarModal();
+        });
+
+        // Inicializar todo cuando la página cargue
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('✅ Página de reservas cargada correctamente');
+            
+            // Actualizar hora
+            updateLastUpdateTime();
+            
+            // Configurar tooltips
+            setupTooltips();
+            
+            // Iniciar contador
+            setInterval(updateCountdown, 1000);
+            
+            // Resaltar filas (efecto visual)
+            highlightChangedRows();
+            
+            // Log para depuración
+            const reservasCount = document.querySelectorAll('.reserved').length;
+            const mantenimientoCount = document.querySelectorAll('.maintenance').length;
+            const torneoCount = document.querySelectorAll('.tournament').length;
+            const lluviaCount = document.querySelectorAll('.rain').length;
+            
+            console.log(`📊 Estadísticas:`);
+            console.log(`  - Reservas: ${reservasCount}`);
+            console.log(`  - Mantenimiento: ${mantenimientoCount}`);
+            console.log(`  - Torneo: ${torneoCount}`);
+            console.log(`  - Lluvia: ${lluviaCount}`);
+            
+            // Mostrar notificación si hay estados no reconocidos
+            const otrosEstados = document.querySelectorAll('.other-status');
+            if (otrosEstados.length > 0) {
+                console.warn(`⚠️ Se encontraron ${otrosEstados.length} estados no reconocidos`);
+                otrosEstados.forEach(el => {
+                    console.log(`  - ${el.textContent.trim()}`);
+                });
+            }
+        });
+
+        // Recargar página con parámetros específicos
+        function reloadWithDay(day) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = "{{ url_for('ver_reservas_dia') }}";
+            
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'day';
+            input.value = day;
+            
+            form.appendChild(input);
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        // Atajos de teclado
+        document.addEventListener('keydown', function(e) {
+            // H para Hoy, M para Mañana
+            if (e.key.toLowerCase() === 'h') {
+                e.preventDefault();
+                reloadWithDay('HOY');
+            } else if (e.key.toLowerCase() === 'm') {
+                e.preventDefault();
+                reloadWithDay('MAÑANA');
+            }
+            // E para exportar
+            else if (e.key.toLowerCase() === 'e' && e.ctrlKey) {
+                e.preventDefault();
+                abrirModalExportacion();
+            }
+            // F5 para actualizar
+            else if (e.key === 'F5') {
+                e.preventDefault();
+                location.reload();
+            }
+            // ESC para cerrar modal
+            else if (e.key === 'Escape') {
+                cerrarModal();
+            }
+        });
+
+        // Mostrar atajos de teclado disponibles
+        console.log('🎮 Atajos de teclado disponibles:');
+        console.log('  - H: Ver reservas de Hoy');
+        console.log('  - M: Ver reservas de Mañana');
+        console.log('  - Ctrl+E: Exportar a Excel');
+        console.log('  - F5: Actualizar página');
+        console.log('  - ESC: Cerrar modal');
+    </script>
+</body>
+</html>
