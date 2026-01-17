@@ -2847,7 +2847,7 @@ def exportar_reservas_excel():
         print(f"✅ TOTAL REGISTROS EXPORTADOS: {len(data)}")
         
         # Mensaje flash para el usuario
-        flash(f'✅ Reporte generado exitosamente con {len(data)} registros', 'success')
+        flash(f'✅ Reporte generadoo exitosamente con {len(data)} registros', 'success')
         
         return send_file(
             output,
