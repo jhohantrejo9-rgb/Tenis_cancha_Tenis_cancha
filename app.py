@@ -487,7 +487,7 @@ def admin():
                     Contraseña: {nueva_contraseña}
 
                     link de la aplicacion:
-                    https://tenis-cancha-tenis-cancha-5.onrender.com
+                    https://tenis-cancha-tenis-cancha-11.onrender.com
 
                     Recuerda guardar esta información en un lugar seguro para acceder a tu cuenta en cualquier momento.
 
@@ -554,7 +554,7 @@ def admin():
                     Contraseña: {nueva_contraseña}
 
                     LINK APP WEB :
-                    https://tenis-cancha-tenis-cancha-5.onrender.com
+                    https://tenis-cancha-tenis-cancha-11.onrender.com
 
                     Recuerda guardar esta información en un lugar seguro para acceder a tu cuenta en cualquier momento.
 
@@ -906,7 +906,7 @@ def reserva_admin():
                 ¡Te esperamos en el club!
 
                 link de la aplicacion:
-                https://tenis-cancha-tenis-cancha-5.onrender.com
+                https://tenis-cancha-tenis-cancha-11.onrender.com
 
                 Atentamente,
                 Club Tennis
@@ -1062,7 +1062,11 @@ def cancelar_reserva_admin(reserva_id):
                     Cancha: {reserva.cancha}
                     Fecha: {reserva.fecha}
                     Hora: {reserva.hora}
-                    
+
+
+                    LINK PAGUINA WEB:
+                    https://tenis-cancha-tenis-cancha-11.onrender.com
+
                     Si tienes alguna pregunta, por favor contáctanos.
                     
                     Atentamente,
@@ -1123,7 +1127,7 @@ def procesar_recuperacion():
         Nueva contraseña: {nueva_contraseña}
 
         link de la aplicacion:
-        https://tenis-cancha-tenis-cancha-5.onrender.com
+        https://tenis-cancha-tenis-cancha-11.onrender.com
 
         Esta será tu contraseña permanente hasta que solicites otro cambio a través del sistema de recuperación.
 
@@ -2304,8 +2308,6 @@ def cambiar_media_perfil():
 
 
 
-
-
 # Ruta para ver todas las reservas del día
 # Ruta para ver todas las reservas del día (VERSIÓN CORREGIDA)
 
@@ -2413,7 +2415,7 @@ def ver_reservas_dia():
     # Organizar reservas por hora
     reservas_por_hora = {}
     horas_disponibles = ['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', 
-                         '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00']
+                         '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00' , '19:00']
     
     # Inicializar todas las canchas como disponibles
     for hora in horas_disponibles:
@@ -2472,7 +2474,7 @@ def ver_reservas_dia():
         
         # Obtener rango de horas
         hora_inicio = config.hora_inicio or '06:00'
-        hora_fin = config.hora_fin or '18:00'
+        hora_fin = config.hora_fin or '19:00'
         
         # Formatear horas
         def formatear_hora(h):
