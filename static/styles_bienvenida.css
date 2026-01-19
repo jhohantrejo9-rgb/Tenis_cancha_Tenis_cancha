@@ -184,8 +184,8 @@ p{
         max-width: 250px;
     }
     .image-container img {
-        width: 180px;
-        height: 180px;
+        width: 140px;
+        height: 140px;
         object-fit: cover;
         border-radius: 50%;
     }
