@@ -195,11 +195,7 @@ p{
     .sud_titulo {
         font-size: 30px; 
     }
-    /* Separación del contenido por la barra fija */
-    body > *:not(header) {
-        padding-top: 5px;
-    }
-
+    
     /* Barra de navegación adaptable */
     .nav {
         flex-wrap: wrap;
