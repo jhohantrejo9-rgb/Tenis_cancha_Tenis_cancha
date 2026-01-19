@@ -197,7 +197,7 @@ p{
     }
     /* Separación del contenido por la barra fija */
     body > *:not(header) {
-        padding-top: 50px;
+        padding-top: 5px;
     }
 
     /* Barra de navegación adaptable */
