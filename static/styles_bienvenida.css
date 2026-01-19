@@ -184,8 +184,8 @@ p{
         max-width: 250px;
     }
     .image-container img {
-        width: 220px;
-        height: 220px;
+        width: 180px;
+        height: 180px;
         object-fit: cover;
         border-radius: 50%;
     }
@@ -195,7 +195,7 @@ p{
     .sud_titulo {
         font-size: 30px; 
     }
-    
+
     /* Barra de navegación adaptable */
     .nav {
         flex-wrap: wrap;
