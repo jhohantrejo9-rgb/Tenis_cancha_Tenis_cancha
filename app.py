@@ -156,6 +156,28 @@ def hora_a_minutos(hora_str):
     except (ValueError, AttributeError):
         return 0
 
+def hora_ya_paso(fecha_str, hora_seleccionada_str):
+    """
+    Verifica si una hora ya pasó para la fecha actual.
+    Retorna True si la hora ya pasó, False si aún no llega.
+    """
+    try:
+        # Convertir fecha de string a objeto datetime
+        dia, mes, año = map(int, fecha_str.split('/'))
+        horas, minutos = map(int, hora_seleccionada_str.split(':'))
+        
+        # Crear objeto datetime para la reserva
+        fecha_reserva = datetime(año, mes, dia, horas, minutos)
+        
+        # Obtener fecha y hora actual
+        ahora = datetime.now()
+        
+        # Comparar
+        return fecha_reserva < ahora
+    except Exception as e:
+        print(f"Error al verificar hora: {e}")
+        return False
+
 # Función para validar formato de fecha
 def validar_fecha(fecha_str):
     """Valida que la fecha tenga formato DD/MM/YYYY."""
@@ -268,6 +290,14 @@ def canchas():
     fecha_actual = session.get('date')
     hora_actual = session.get('time', '00:00')  # Hora seleccionada por el usuario
     
+    # Nueva variable para controlar si la hora ya pasó
+    hora_pasada = False
+    if fecha_actual:
+        # Verificar si es la fecha de hoy
+        hoy = datetime.now().strftime('%d/%m/%Y')
+        if fecha_actual == hoy:
+            hora_pasada = hora_ya_paso(fecha_actual, hora_actual)
+    
     # Convertir a minutos para comparación
     hora_actual_min = hora_a_minutos(hora_actual)
     
@@ -290,7 +320,11 @@ def canchas():
         turno_actual = "tarde"
         # Verificar si ya tiene reserva en la tarde
         tiene_reserva_tarde = session.get('reservas_tarde', 0)
-        puede_reservar = tiene_reserva_tarde ==0
+        puede_reservar = tiene_reserva_tarde == 0
+    
+    # Si la hora ya pasó, no se puede reservar
+    if hora_pasada:
+        puede_reservar = False
     
     # Obtener TODAS las configuraciones para la fecha actual
     configuraciones_db = ConfiguracionCancha.query.filter(
@@ -326,7 +360,8 @@ def canchas():
         canchas_estado[cancha] = {
             'estado': 'disponible',
             'reservado_por': None,
-            'imagen': config.get('imagen_actual', 'imagen_cancha_normal.png')
+            'imagen': config.get('imagen_actual', 'imagen_cancha_normal.png'),
+            'hora_pasada': hora_pasada  # Agregar este campo
         }
     
     # Marcar canchas reservadas
@@ -343,7 +378,8 @@ def canchas():
                          puede_reservar=puede_reservar,
                          turno_actual=turno_actual,
                          es_manana=es_manana,
-                         es_tarde=es_tarde)
+                         es_tarde=es_tarde,
+                         hora_pasada=hora_pasada)  # Pasar esta variable al template
 
 @app.route('/recibo', methods=['GET'])
 def recibo():

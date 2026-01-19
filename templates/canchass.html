@@ -11,16 +11,15 @@
         <nav class="nav">
             <div class="logo">CANCHAS / DISPONIBLES</div>
             <ul class="menu">
-                <li><a href="/logout">Cerrar sesión</a></li>
                 <li><a href="/horas"> Volver </a></li>
             </ul>
         </nav>
     </header>
     <center>
-
         <h1>★ CANCHAS DISPONIBLES ★</h1>
+
         <h2 class="sud_tituloo">↓↓ HAZ CLICK EN LA CANCHA QUE DESEAS ↓↓</h2>
-        <br><br>
+        <br>
 
         <section class="botones_canchas">
             {% for i in range(1, 7, 2) %}
@@ -32,6 +31,7 @@
                         {% set imagen_actual = config['imagen_actual'] %}
                         {% set esta_reservada = canchas_estado[cancha]['estado'] == 'reservado' %}
                         {% set es_imagen_normal = imagen_actual in ['imagen_' ~ cancha ~ '.png', 'imagen_cancha_normal.png'] %}
+                        {% set hora_ya_paso = canchas_estado[cancha]['hora_pasada'] %}
 
                         <div class="cancha-box">
                             {% if esta_reservada and es_imagen_normal %}
@@ -49,12 +49,18 @@
                                          title="Cancha no disponible">
                                 </div>
                             {% else %}
-                                {% if puede_reservar %}
+                                {% if puede_reservar and not hora_ya_paso %}
                                     <a href="{{ url_for('recibo', court=cancha) }}">
                                         <img src="{{ url_for('static', filename='img/imagen_' ~ cancha ~ '.png') }}" class="cancha-img">
                                     </a>
                                 {% else %}
-                                    <img src="{{ url_for('static', filename='img/imagen_' ~ cancha ~ '.png') }}" class="cancha-img">
+                                    {% if hora_ya_paso %}
+                                        <div class="cancha-pasada" title="Esta hora ya pasó, no se puede reservar">
+                                            <img src="{{ url_for('static', filename='img/imagen_' ~ cancha ~ '.png') }}" class="cancha-img opaca">
+                                        </div>
+                                    {% else %}
+                                        <img src="{{ url_for('static', filename='img/imagen_' ~ cancha ~ '.png') }}" class="cancha-img">
+                                    {% endif %}
                                 {% endif %}
                             {% endif %}
                         </div>
@@ -66,7 +72,9 @@
 
         {% if not puede_reservar %}
         <div class="mensaje-limite">
-            {% if es_manana %}
+            {% if hora_pasada %}
+                <p>⚠ Esta hora ya pasó, no se puede reservar </p>
+            {% elif es_manana %}
                 <p>⚠ Ya tienes una reserva en el turno de la MAÑANA </p>
             {% elif es_tarde %}
                 <p>⚠ Ya tienes una reserva en el turno de la TARDE </p>
